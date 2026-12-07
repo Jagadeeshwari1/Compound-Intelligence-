@@ -5,17 +5,17 @@ RM-EPDM-4551,EPDM 4551,Polymer,5700,35,730
 RM-NBR-3345,NBR 33/45,Polymer,5700,35,540
 RM-CR-W,Polychloroprene W,Polymer,3900,40,365
 RM-BR-1220,Polybutadiene 1220,Polymer,4500,30,730
-RM-CB-N330,Carbon black N330,Carbon Black,7500,120,1095
+RM-CB-N330,Carbon black N330,Carbon Black,7500,21,1095
 RM-CB-N550,Carbon black N550,Carbon Black,7500,21,1095
 RM-CB-N774,Carbon black N774,Carbon Black,7500,21,1095
-RM-FL-CACO3,Calcium carbonate,Filler,,14,1095
+RM-FL-CACO3,Calcium carbonate,Filler,5700,14,1095
 RM-FL-CLAY,Hard clay,Filler,5700,14,1095
 RM-FL-SILICA,Precipitated silica,Filler,3900,28,730
 RM-OIL-PARA,Paraffinic oil,Plasticizer,5700,14,730
 RM-OIL-NAPH,Naphthenic oil,Plasticizer,5700,14,730
-RM-ZNO,Zinc oxide,Activator,1050,21,1095
+RM-ZNO,Zinc oxide,Activator,1050,120,1095
 RM-STEARIC,Stearic acid,Activator,700,21,730
-RM-SULFUR,Sulfur,Curative,700,21,1095
+RM-SULFUR,Sulfur,Curative,,21,1095
 RM-ACC-CBS,Accelerator CBS,Accelerator,350,28,540
 RM-ACC-TMTD,Accelerator TMTD,Accelerator,250,28,540
 RM-AO-6PPD,Antioxidant 6PPD,Antioxidant,350,28,540

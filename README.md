@@ -34,8 +34,12 @@ cd compound_intelligence
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python scripts/reset_demo.py       # build the demo database (about 10 s)
+python scripts/reset_demo.py       # build the full demo database (about 2–2.5 minutes)
 ```
+
+`reset_demo.py` generates about 130,000 rows (about 20,000 batches) so the four mixers are as
+busy as in a real plant. For a quick start use `python scripts/reset_demo.py --scale 1`
+(about 1,000 batches, about 10 s): every page works, but the mixers look almost idle.
 
 ## 2. Run the application
 
@@ -53,7 +57,8 @@ The database and preserved original files are created in `storage/` (override wi
 ## 3. Other commands
 
 ```bash
-python scripts/reset_demo.py                      # rebuild everything from scratch (seed 42)
+python scripts/reset_demo.py                      # rebuild the full demo (seed 42, scale 20)
+python scripts/reset_demo.py --scale 1            # the small Phase 1 sample (about 10 s)
 python scripts/reset_demo.py --seed 7             # a different but equivalent dataset
 python scripts/generate_sample_data.py            # only regenerate data/sample/*.csv
 python scripts/load_sample_data.py --reset        # only reload the sample files
@@ -109,6 +114,18 @@ Rules worth knowing:
   figures; the page says so when those filters are active.
 - Every chart is followed by its table, and every table can be downloaded as CSV.
 
+### The synthetic plant
+
+- Four internal mixers (MIX-01 to MIX-04) and sixteen two-roll mills, among 100 assets.
+- Planned production week: Monday 06:00 to Saturday 06:00, three 8-hour shifts
+  (`core/config.py`). Availability and utilization are measured against these planned hours.
+- Batches are scheduled one at a time per mixer, first come first served, inside the
+  production week and around maintenance downtime: no two batches ever overlap on a mixer.
+- Volume is set by `--scale`: 1 gives the Phase 1 brief volumes (about 1,000 batches) and is
+  what the tests and the committed `data/sample/` files use; the demo default of 20 gives
+  about 20,000 batches and keeps the mixers running about two thirds of their planned time.
+  Demo files are written to `storage/demo_data/` so they are never committed.
+
 ### What happens to a file
 1. **File checks** — `.csv` only, ≤ 50 MB, not binary, readable encoding, no repeated or
    ragged columns. Unreadable files are rejected with an explanation.
@@ -133,7 +150,7 @@ the import is marked *Failed* with the reason.
 
 ## 5. Sample data
 
-`data/sample/` contains twelve connected CSV files (seed 42), plus:
+`data/sample/` contains twelve connected CSV files (seed 42, scale 1), plus:
 - `INJECTED_ISSUES.csv`: all 384 deliberately introduced data-quality problems (missing values,
   duplicates, invalid dates, mixed date formats, inconsistent units, invalid measurements,
   unmatched IDs, cross-reference conflicts, non-standard headers, text inconsistencies,
@@ -146,7 +163,7 @@ the import is marked *Failed* with the reason.
 Lab results follow a documented property model (hardness rises with carbon black and falls
 with oil, and so on) so dashboards and models have real, illustrative relationships to find.
 
-Result of loading the sample (seed 42):
+Result of loading the sample (seed 42, scale 1):
 
 | Dataset | Rows | Loaded | …flagged | Held for review |
 |---|---:|---:|---:|---:|
@@ -157,10 +174,10 @@ Result of loading the sample (seed 42):
 | Formulations | 101 | 99 | 4 | 2 |
 | Specification Limits | 127 | 123 | 0 | 4 |
 | Production Orders | 303 | 297 | 4 | 6 |
-| Inventory & Material Lots | 503 | 495 | 6 | 8 |
-| Maintenance Events | 491 | 482 | 14 | 9 |
+| Inventory & Material Lots | 503 | 495 | 5 | 8 |
+| Maintenance Events | 488 | 479 | 4 | 9 |
 | Production Batches | 1,012 | 980 | 23 | 32 |
-| Laboratory Tests | 2,019 | 1,934 | 34 | 85 |
+| Laboratory Tests | 2,023 | 1,940 | 29 | 83 |
 | Material Consumption | 3,010 | 2,927 | 12 | 83 |
 
 Most lab and consumption records held for review belong to a batch that is itself held. The
@@ -201,7 +218,7 @@ compound_intelligence/
     components.py, charts.py   shared helpers and Plotly chart builders
     pages/                     one module per sidebar page (operations.py is the dashboard)
 scripts/                       reset demo, generate / load sample data, data dictionary
-tests/                         pytest suite (219 tests)
+tests/                         pytest suite (237 tests)
 docs/                          design, data dictionary
 ```
 
@@ -212,7 +229,7 @@ A module may import only from its own layer or a lower one.
 
 ## 7. Tests
 
-`python -m pytest` runs 219 tests (about 65 s); coverage of the non-UI code is 96%.
+`python -m pytest` runs 237 tests (about 75 s); coverage of the non-UI code is 96%.
 
 | Area | File |
 |---|---|
@@ -255,8 +272,8 @@ A module may import only from its own layer or a lower one.
   is always held for review, so there is no approved correction workflow yet.
 - **Slash dates are always read as MM/DD/YYYY** (a documented assumption, logged on use).
 - **Quality, traceability, alerts, prediction and issue assignment are not built yet.**
-- **Utilization looks very low (about 1%).** It is calculated correctly, but the sample has
-  about 1,000 batches over 10 months for 8 mixers, far below a real plant's volume.
+- **The small sample (`--scale 1`) leaves the mixers almost idle** (utilization about 3%).
+  Use the default demo scale for realistic utilization.
 - **Schema upgrades rebuild the demo.** A database from an older version is refused with an
   instruction to run `reset_demo.py`; data-preserving migrations are an enterprise feature.
 - **SQLite suits a single site.** A multi-user deployment would move to a server database.

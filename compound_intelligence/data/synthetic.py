@@ -14,11 +14,17 @@ find. Two operational problems are planted on top and described in
 * Scenario B: one released carbon black lot is off-grade; every batch that used it has low
   tensile strength and elongation, whatever the compound or mixer.
 
+Volume is set by ``scale``: 1 gives the Phase 1 brief volumes (about 1,000 batches), used by
+the tests and the committed sample files; the demo uses a larger scale so the mixers are as
+busy as in a real plant. Batches are scheduled on the mixers without overlapping, inside the
+plant's production week and around maintenance downtime.
+
 Nothing here represents actual TCM data or approved rubber specifications.
 """
 from __future__ import annotations
 
 import csv
+import math
 import random
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -26,8 +32,10 @@ from pathlib import Path
 
 ILLUSTRATIVE_HEADER = "ILLUSTRATIVE SYNTHETIC DATA - not actual TCM data or approved specifications"
 
-# Fallback end of the data window; the generator uses the last production day instead
+# Horizon for maintenance planning; the data then ends on the last production day
 DATA_TODAY = date(2025, 10, 15)
+# Production week (ILLUSTRATIVE): three 8-hour shifts, Monday 06:00 to Saturday 06:00
+SCHEDULE_START_HOUR = 6
 DATA_START = date(2024, 12, 1)
 
 POLYMER_MATERIAL = {"NR": "RM-NR-SMR20", "SBR": "RM-SBR-1502", "EPDM": "RM-EPDM-4551",
@@ -62,8 +70,8 @@ MATERIAL_INFO = {m[0]: m for m in MATERIALS}
 
 EQUIPMENT_PLAN = [
     # prefix, type, area, count, manufacturer pool, capacity range
-    ("MIX", "Internal Mixer", "Mixing", 8, ("Kobelco", "Farrel", "HF Mixing"), (150, 400)),
-    ("MIL", "Two-Roll Mill", "Mixing", 12, ("Farrel", "Comerio", "Santec"), (100, 300)),
+    ("MIX", "Internal Mixer", "Mixing", 4, ("Kobelco", "Farrel", "HF Mixing"), (150, 400)),
+    ("MIL", "Two-Roll Mill", "Mixing", 16, ("Farrel", "Comerio", "Santec"), (100, 300)),
     ("EXT", "Extruder", "Finishing", 6, ("Troester", "Berstorff"), (0, 0)),
     ("CAL", "Calender", "Finishing", 4, ("Comerio", "Berstorff"), (0, 0)),
     ("BOF", "Batch-Off Unit", "Finishing", 8, ("Kobelco", "Santec"), (0, 0)),
@@ -115,7 +123,7 @@ POLYMER_EFFECT = {
     "SBR":  (2.0, 2.0, 5.0, 0.01),
     "EPDM": (1.0, 0.0, 8.0, -0.07),
     "NBR":  (3.0, 3.0, 10.0, 0.07),
-    "CR":   (4.0, 4.0, 6.0, 0.30),
+    "CR":   (4.0, 4.0, 6.0, 0.20),
     "BR":   (-2.0, -1.0, -3.0, -0.02),
 }
 
@@ -127,7 +135,7 @@ def expected_properties(recipe: dict, polymer: str) -> dict[str, float]:
     tensile   = 11 + polymer + 0.10·black + 0.02·filler − 0.10·oil
     elongation= 620 − 3.0·black − 1.2·filler + 4.0·oil
     mooney    = 38 + polymer + 0.45·black + 0.12·filler − 0.65·oil
-    sp. grav. = 0.93 + polymer + 0.0045·black + 0.006·filler − 0.001·oil
+    sp. grav. = 0.93 + polymer + 0.004·black + 0.004·filler − 0.001·oil
     t90 (min) = 13 − 2.2·accelerator − 1.3·sulfur + 0.02·black
     """
     cb, fil, oil = recipe["carbon_black_phr"], recipe["filler_phr"], recipe["plasticizer_oil_phr"]
@@ -138,7 +146,7 @@ def expected_properties(recipe: dict, polymer: str) -> dict[str, float]:
         "Tensile Strength": 11 + pt + 0.10 * cb + 0.02 * fil - 0.10 * oil,
         "Elongation at Break": 620 - 3.0 * cb - 1.2 * fil + 4.0 * oil,
         "Mooney Viscosity": 38 + pm + 0.45 * cb + 0.12 * fil - 0.65 * oil,
-        "Specific Gravity": 0.93 + psg + 0.0045 * cb + 0.006 * fil - 0.001 * oil,
+        "Specific Gravity": 0.93 + psg + 0.004 * cb + 0.004 * fil - 0.001 * oil,
         "Cure Time t90": 13 - 2.2 * acc - 1.3 * sul + 0.02 * cb,
     }
 
@@ -183,6 +191,25 @@ DEMO_USERS = [
 ]
 
 
+def open_at(t: datetime) -> datetime:
+    """The first moment at or after t inside the production week (Mon 06:00 - Sat 06:00)."""
+    h = SCHEDULE_START_HOUR
+    wd = t.weekday()
+    if wd == 0 and t.hour < h:
+        return t.replace(hour=h, minute=0, second=0, microsecond=0)
+    if (wd == 5 and t.hour >= h) or wd == 6:
+        monday = (t + timedelta(days=7 - wd)).date()
+        return datetime.combine(monday, datetime.min.time()) + timedelta(hours=h)
+    return t
+
+
+def week_close(t: datetime) -> datetime:
+    """Saturday 06:00 that ends the production week containing t (t must be open)."""
+    monday = t.date() - timedelta(days=t.weekday())
+    return datetime.combine(monday + timedelta(days=5), datetime.min.time()) + \
+        timedelta(hours=SCHEDULE_START_HOUR)
+
+
 def _d(x: date) -> str:
     return x.strftime("%Y-%m-%d")
 
@@ -207,8 +234,11 @@ class SyntheticData:
 
 
 class Generator:
-    def __init__(self, seed: int = 42):
+    def __init__(self, seed: int = 42, scale: int = 1):
+        if scale < 1:
+            raise ValueError("scale must be at least 1")
         self.r = random.Random(seed)
+        self.scale = int(scale)
         self.data = SyntheticData()
         self.data_end = DATA_TODAY   # replaced by the last production day once batches exist
 
@@ -233,8 +263,11 @@ class Generator:
         equipment = self._equipment()
         lots, lots_by_mat = self._lots()
         orders, producing, counts = self._orders(compounds)
-        batches = self._batches(producing, counts, formulations, equipment)
-        events = self._maintenance_events(equipment)   # up to the last production day
+        # maintenance is planned first so batches can be scheduled around it; the three
+        # Scenario A breakdowns fall in the last weeks before the final order is released
+        events = self._maintenance_events(equipment, DATA_TODAY, producing[-1]["_od"])
+        batches = self._batches(producing, counts, formulations, events)
+        events = self._finish_events(equipment, events)   # ends on the last production day
         cons = self._consumption(batches, lots, lots_by_mat)
         bad_lot, bad_batches = self._scenario_b_lot(cons)
         self.bad_lot, self.bad_batches = bad_lot, bad_batches
@@ -385,15 +418,21 @@ class Generator:
                             for p in TEST_INSTRUMENT.values()}
         return equipment
 
-    def _maintenance_events(self, equipment):
-        """Planned work at each asset's interval, random repairs, and Scenario A."""
+    def _maintenance_events(self, equipment, horizon: date, anchor: date):
+        """Planned work at each asset's interval, random repairs, and Scenario A.
+
+        Planned work is done on weekdays, in production time, so it costs output.
+        """
         r = self.r
         events = []
 
         def add(machine, etype, start, hours, down, category="", desc=""):
+            # times are recorded to the minute; downtime (to 0.1 h) never exceeds the event
+            minutes = max(1, round(hours * 60))
+            down = math.floor(min(down, minutes / 60) * 10) / 10
             events.append({"machine_id": machine["machine_id"], "_machine": machine["machine_id"],
                            "event_type": etype,
-                           "_start": start, "_end": start + timedelta(hours=hours),
+                           "_start": start, "_end": start + timedelta(minutes=minutes),
                            "downtime_hours": _num(down, 1), "failure_category": category,
                            "technician_id": f"TECH-{r.randint(13, 24):02d}", "description": desc})
 
@@ -407,7 +446,7 @@ class Generator:
             interval = e["_interval"] if e["area"] in ("Mixing", "Finishing", "Laboratory") \
                 else 180
             day = DATA_START + timedelta(days=r.randint(0, interval - 1))
-            while day <= self.data_end:
+            while day <= horizon:
                 if retired_from and day > retired_from:
                     break
                 if e["machine_id"] == SCENARIO_A_MIXER and day > SCENARIO_A_LAST_PM:
@@ -415,14 +454,16 @@ class Generator:
                 if e["machine_id"] == SCENARIO_A_MIXER and \
                         SCENARIO_A_LAST_PM - timedelta(days=interval) < day:
                     day = SCENARIO_A_LAST_PM   # the last PM really done on MIX-02
-                start = datetime.combine(day, datetime.min.time()) + timedelta(
+                work_day = day + timedelta(days=(7 - day.weekday()) % 7 if day.weekday() >= 5
+                                           else 0)
+                start = datetime.combine(work_day, datetime.min.time()) + timedelta(
                     hours=r.choice([6, 7, 8, 14]))
                 hours = r.uniform(0.5, 1.5) if lab else r.uniform(2, 6)
                 add(e, etype, start, hours, hours, desc="Planned " + etype.lower())
                 day = day + timedelta(days=interval + r.randint(-3, 3))
             if e["area"] in ("Mixing", "Finishing") and e["machine_id"] != SCENARIO_A_MIXER:
                 for _ in range(r.choices([0, 1, 2], [55, 35, 10])[0]):
-                    day = DATA_START + timedelta(days=r.randint(0, (self.data_end - DATA_START).days))
+                    day = DATA_START + timedelta(days=r.randint(0, (horizon - DATA_START).days))
                     start = datetime.combine(day, datetime.min.time()) + timedelta(
                         hours=r.randint(0, 23))
                     hours = r.uniform(1, 12)
@@ -431,17 +472,21 @@ class Generator:
                     add(e, etype2, start, hours, hours * r.uniform(0.7, 1.0), cat,
                         f"{cat} fault repaired")
         mix02 = next(e for e in equipment if e["machine_id"] == SCENARIO_A_MIXER)
-        end = self.data_end
-        for day, hours, desc in (
-                (end - timedelta(days=27), 1.5,
-                 "Dump temperature reading high; thermocouple cleaned"),
-                (end - timedelta(days=13), 2.0,
-                 "Temperature control unstable; cooling water flow adjusted"),
-                (end - timedelta(days=3), 3.5,
-                 "Rotor cooling fault; temporary repair, full service still outstanding")):
+        for back, hours, desc in (
+                (25, 1.5, "Dump temperature reading high; thermocouple cleaned"),
+                (11, 2.0, "Temperature control unstable; cooling water flow adjusted"),
+                (1, 3.5, "Rotor cooling fault; temporary repair, full service still outstanding")):
+            day = anchor - timedelta(days=back)
+            day -= timedelta(days=max(0, day.weekday() - 4))     # a weekday
             add(mix02, "Breakdown", datetime.combine(day, datetime.min.time()) +
                 timedelta(hours=10), hours, hours, "Temperature Control", desc)
 
+        return events
+
+    def _finish_events(self, equipment, events):
+        """Drop work planned after the last production day, number the events, and derive
+        the equipment register's maintenance summary from them."""
+        events = [ev for ev in events if ev["_start"].date() <= self.data_end]
         events.sort(key=lambda ev: ev["_start"])
         for n, ev in enumerate(events, 1):
             ev["event_id"] = f"ME-{n:06d}"
@@ -475,7 +520,8 @@ class Generator:
         weights = {m[0]: (6 if m[2] in ("Polymer", "Carbon Black", "Filler", "Plasticizer")
                           else 2) for m in MATERIALS}
         codes = list(weights)
-        for n in range(1, 501):
+        n_lots = 500 * max(1, round(self.scale ** 0.5))
+        for n in range(1, n_lots + 1):
             code = r.choices(codes, [weights[c] for c in codes])[0]
             _, name, cat, (lo, hi), _, shelf = MATERIAL_INFO[code]
             rec = date(2024, 9, 1) + timedelta(days=r.randint(0, 420))
@@ -507,7 +553,8 @@ class Generator:
     def _orders(self, compounds):
         r = self.r
         orders = []
-        for n in range(1, 301):
+        n_orders, n_producing, n_batches = 300 * self.scale, 280 * self.scale, 1000 * self.scale
+        for n in range(1, n_orders + 1):
             od = DATA_START + timedelta(days=r.randint(0, 320))
             comp = r.choice(compounds)
             orders.append({
@@ -521,36 +568,52 @@ class Generator:
         orders.sort(key=lambda o: o["_od"])
         for n, o in enumerate(orders, 1):
             o["order_id"] = f"PO-2025-{n:04d}"
-        # 280 orders receive batches; the latest 20 stay open without batches
-        producing = orders[:280]
-        for o in orders[280:]:
+        # most orders receive batches; the latest ones stay open without batches
+        producing = orders[:n_producing]
+        for o in orders[n_producing:]:
             o["order_status"] = "Open"
-        counts = [1] * 280
-        for _ in range(1000 - 280):
-            counts[r.randrange(280)] += 1
+        counts = [1] * n_producing
+        for _ in range(n_batches - n_producing):
+            counts[r.randrange(n_producing)] += 1
         self._orders_list = orders
         return orders, producing, counts
 
-    def _batches(self, producing, counts, formulations, equipment):
+    def _place(self, t: datetime, minutes: float, downs: list[tuple]) -> datetime:
+        """Earliest start at or after t that fits inside the production week and does not
+        overlap the mixer's downtime."""
+        while True:
+            t = open_at(t)
+            end = t + timedelta(minutes=minutes)
+            if end > week_close(t):
+                t = week_close(t)
+                continue
+            clash = next((e for s, e in downs if s < end and e > t), None)
+            if clash is None:
+                return t
+            t = clash
+
+    def _batches(self, producing, counts, formulations, events):
+        """Schedule every order's batches on the first free mixer (first come, first served),
+        one batch at a time per mixer, inside the production week and around downtime."""
         r = self.r
         batches = []
         bn = 0
+        downs = {m["machine_id"]: sorted((ev["_start"], ev["_end"]) for ev in events
+                                         if ev["machine_id"] == m["machine_id"])
+                 for m in self.mixers}
+        free = {m["machine_id"]: datetime.combine(DATA_START, datetime.min.time())
+                for m in self.mixers}
         for o, k in zip(producing, counts, strict=True):
             comp = o["_comp"]
-            start = datetime.combine(o["_od"], datetime.min.time()) + timedelta(
-                days=r.randint(1, 10), hours=6)
+            release = datetime.combine(o["_od"], datetime.min.time()) + timedelta(
+                days=1, hours=SCHEDULE_START_HOUR + r.randint(0, 14))
             for _ in range(k):
                 bn += 1
-                start = start + timedelta(hours=r.randint(1, 30), minutes=r.randint(0, 59))
-                cands = [f for f in formulations if f["_compound"] is comp and
-                         f["formulation_status"] != "Draft" and
-                         f["_eff"] <= start.date()]
-                form = max(cands, key=lambda f: int(f["version"])) if cands else \
-                    min((f for f in formulations if f["_compound"] is comp),
-                        key=lambda f: int(f["version"]))
-                if not cands:  # ensure consistency: batch must use an effective version
-                    start = datetime.combine(form["_eff"], datetime.min.time()) + timedelta(hours=8)
-                mixer = r.choice(self.mixers)
+                # the mixer that can start soonest takes the batch
+                options = [(self._place(max(release, free[m["machine_id"]]), 40,
+                                        downs[m["machine_id"]]), i, m)
+                           for i, m in enumerate(self.mixers)]
+                start, _, mixer = min(options, key=lambda x: (x[0], x[1]))
                 cap = float(mixer["rated_capacity_kg"])
                 weight = round(cap * r.uniform(0.6, 0.95), 1)
                 mix_time = r.uniform(3.0, 9.0)
@@ -569,15 +632,22 @@ class Generator:
                 cycle = 18 + 2.4 * mix_time + 0.02 * cap + r.gauss(0, 3)
                 if r.random() < 0.12:
                     cycle += r.uniform(10, 40)
-                cycle = max(12.0, cycle)
+                cycle = round(max(12.0, cycle))
+                start = self._place(start, cycle, downs[mixer["machine_id"]])
+                end = start + timedelta(minutes=cycle)
+                free[mixer["machine_id"]] = end + timedelta(minutes=r.randint(2, 8))
+                cands = [f for f in formulations if f["_compound"] is comp and
+                         f["formulation_status"] != "Draft" and f["_eff"] <= start.date()]
+                form = max(cands, key=lambda f: int(f["version"])) if cands else \
+                    min((f for f in formulations if f["_compound"] is comp),
+                        key=lambda f: int(f["version"]))
                 batches.append({
                     "batch_id": f"B-2025-{bn:05d}", "order_id": o["order_id"],
                     "compound_code": comp["compound_code"],
                     "formulation_id": form["formulation_id"], "machine_id": mixer["machine_id"],
                     "shift": "A" if 6 <= start.hour < 14 else "B" if 14 <= start.hour < 22 else "C",
                     "operator_id": f"OP-{r.randint(1, 40):03d}",
-                    "start_time": _dt(start),
-                    "end_time": _dt(start + timedelta(minutes=round(cycle))),
+                    "start_time": _dt(start), "end_time": _dt(end),
                     "batch_weight": _num(weight, 1), "weight_unit": "kg",
                     "dump_temperature": _num(temp, 1), "temperature_unit": "C",
                     "mix_time_min": _num(mix_time, 1),
@@ -586,8 +656,8 @@ class Generator:
                     "energy_kwh": _num(weight * energy_factor, 1),
                     "batch_status": r.choices(["Completed", "On Hold", "Rework", "Scrapped"],
                                               [96, 2, 1.5, 0.5])[0],
-                    "_start": start, "_form": form, "_temp": temp, "_weight": weight,
-                    "_mixer": mixer, "_drift": drift,
+                    "_start": start, "_end": end, "_form": form, "_temp": temp,
+                    "_weight": weight, "_mixer": mixer, "_drift": drift,
                 })
         # ordered quantities match what the batches make: completed orders within a few
         # percent of their output, recent orders still in progress, unstarted orders open
@@ -662,12 +732,15 @@ class Generator:
             if lo <= c["_batch"]["_start"].date() <= hi:
                 use.setdefault(lot["lot_id"], []).append(c["_batch"])
 
+        target = 12 * self.scale ** 0.5
+
         def score(item):
             # a lot shared by several compounds and mixers, used by about a dozen batches
+            # (more at larger scales)
             bs = item[1]
             comps = {b["compound_code"] for b in bs}
             mixers = {b["machine_id"] for b in bs}
-            return (len(comps) >= 2 and len(mixers) >= 2, -abs(len(bs) - 12))
+            return (len(comps) >= 2 and len(mixers) >= 2, -abs(len(bs) - target))
 
         lot_id, bs = max(use.items(), key=score)
         return lot_id, {b["batch_id"] for b in bs}
@@ -712,7 +785,8 @@ class Generator:
     def _lab_tests(self, batches, equipment, specs, bad_batches):
         r = self.r
         lab = []
-        plan = [2] * 800 + [3] * 100 + [1] * 85 + [0] * 15  # 15 batches await testing
+        sc = self.scale
+        plan = [2] * 800 * sc + [3] * 100 * sc + [1] * 85 * sc + [0] * 15 * sc  # some untested
         r.shuffle(plan)
         others = ["Tensile Strength", "Elongation at Break", "Mooney Viscosity",
                   "Specific Gravity", "Cure Time t90"]
@@ -763,7 +837,7 @@ class Generator:
                 spec = self.spec_for(specs, b["compound_code"], t, tdate.date())
                 out = spec and ((spec["_lo"] is not None and v < spec["_lo"]) or
                                 (spec["_hi"] is not None and v > spec["_hi"]))
-                if out and retests < 15 and r.random() < 0.5:
+                if out and retests < 15 * self.scale and r.random() < 0.5:
                     retests += 1
                     tn += 1
                     v2 = v + r.gauss(0, 0.6)
@@ -970,7 +1044,7 @@ class Generator:
             b["start_time"] = _us(b["_start"], True)
             self.note(ds, b["batch_id"], "US date-time format", "Info; standardized")
         for b in self.pick(rows, 3, used):
-            b["order_id"] = f"PO-2025-{r.randint(9001, 9999)}"
+            b["order_id"] = f"PO-2026-{r.randint(9001, 9999)}"
             self.note(ds, b["batch_id"], "Unmatched order ID", "Error; quarantined")
         for b in self.pick(rows, 2, used):
             b["machine_id"] = r.choice(["MIX-99", "MX-7"])
@@ -1029,7 +1103,7 @@ class Generator:
             x["result_value"] = ""
             self.note(ds, x["test_id"], "Missing result", "Warning; kept blank, never estimated")
         for x in self.pick(rows, 8, used):
-            x["batch_id"] = f"B-2025-{r.randint(9001, 9999):05d}"
+            x["batch_id"] = f"B-2026-{r.randint(9001, 9999):05d}"
             self.note(ds, x["test_id"], "Unmatched batch ID", "Error; quarantined")
         for x in self.pick(rows, 5, used):
             x["instrument_id"] = r.choice(["DUR-99", "LAB-X1", "TEN-07"])
@@ -1086,10 +1160,10 @@ class Generator:
             c["quantity_unit"] = "lb"
             self.note(ds, c["consumption_id"], "Quantity in lb", "Info; converted to kg")
         for c in self.pick(rows, 6, used):
-            c["lot_id"] = f"LOT-25-{r.randint(90000, 99999)}"
+            c["lot_id"] = f"LOT-26-{r.randint(90000, 99999)}"
             self.note(ds, c["consumption_id"], "Unmatched lot ID", "Error; quarantined")
         for c in self.pick(rows, 4, used):
-            c["batch_id"] = f"B-2025-{r.randint(9001, 9999):05d}"
+            c["batch_id"] = f"B-2026-{r.randint(9001, 9999):05d}"
             self.note(ds, c["consumption_id"], "Unmatched batch ID", "Error; quarantined")
         for c in self.pick(rows, 4, used):
             c["material_code"] = r.choice([m for m in MATERIAL_INFO if m != c["material_code"]])
@@ -1247,12 +1321,12 @@ tightened from 1 June 2025 for {", ".join(data.scenarios["tightened_hardness_spe
 """
 
 
-def write_csvs(out_dir: Path, seed: int = 42) -> dict[str, int]:
+def write_csvs(out_dir: Path, seed: int = 42, scale: int = 1) -> dict[str, int]:
     from compound_intelligence.core.schemas import DATASETS
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    data = Generator(seed).build()
+    data = Generator(seed, scale).build()
     counts = {}
     for key in DATASETS:
         rows = data.tables[key]
@@ -1273,7 +1347,8 @@ def write_csvs(out_dir: Path, seed: int = 42) -> dict[str, int]:
     (out_dir / "PLANTED_SCENARIOS.md").write_text(scenarios_markdown(data, seed),
                                                   encoding="utf-8")
     (out_dir / "README.txt").write_text(
-        f"{ILLUSTRATIVE_HEADER}\n\nGenerated with seed {seed}. Load files in this order:\n"
+        f"{ILLUSTRATIVE_HEADER}\n\nGenerated with seed {seed}, scale {scale}. "
+        "Load files in this order:\n"
         + "\n".join(f"  {i + 1}. {DATASETS[k].sample_file}" for i, k in enumerate(DATASETS))
         + "\n\nINJECTED_ISSUES.csv lists every deliberately introduced data-quality problem.\n"
         + "PLANTED_SCENARIOS.md describes the two operational problems built into the data.\n",

@@ -9,6 +9,7 @@ from datetime import timedelta
 import pandas as pd
 import streamlit as st
 
+from compound_intelligence.core import config
 from compound_intelligence.core.kpi_definitions import ACT, NO_DATA, ON_TRACK, WATCH
 from compound_intelligence.data import reporting
 from compound_intelligence.db import repositories
@@ -140,6 +141,8 @@ def table(df: pd.DataFrame, config: dict, filename: str, key: str,
         st.info("No rows for this selection.")
         return
     shown = dash(df, dashed) if dashed else df
+    if isinstance(height, int) and len(df) < 8:
+        height = "auto"     # short tables fit their rows instead of showing empty ones
     if dashed:  # a dashed column is text now: keep its label, drop the number format
         numeric = {k for k in dashed if pd.api.types.is_numeric_dtype(df[k]) or
                    pd.api.types.is_datetime64_any_dtype(df[k])}
@@ -240,7 +243,7 @@ def tab_mixers(data, f) -> None:
            "running_h": _num("Running (h)"), "downtime_h": _num("Downtime (h)"),
            "availability_pct": _num("Availability (%)"),
            "utilization_pct": _num("Utilization (%)",
-                                   help="Running time ÷ (calendar time − downtime)."),
+                                   help="Running time ÷ (planned time − downtime)."),
            "next_maintenance_due": st.column_config.DateColumn("Maintenance due",
                                                                format="DD MMM YYYY"),
            "maintenance_overdue_days": _num("Days overdue", "%d")},
@@ -296,9 +299,10 @@ def tab_downtime(data, f) -> None:
     b.metric("Unplanned", f"{m['unplanned_h']:.1f} h", f"{m['breakdowns']} breakdowns",
              delta_color="off")
     c.metric("Availability", ops.format_value(vals["availability"], "%"),
-             help="Share of calendar time the mixers were not down.")
+             help="Share of planned production time the mixers were not down. Planned "
+                  f"time: {config.PRODUCTION_WEEK_TEXT}.")
     d.metric("Utilization", ops.format_value(vals["utilization"], "%"),
-             help="Share of available time the mixers were running batches.")
+             help="Share of available planned time the mixers were running batches.")
     if mc.empty or m["downtime_h"] == 0:
         st.info("No maintenance or breakdowns on the selected mixers in this period.")
     else:
