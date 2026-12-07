@@ -134,7 +134,8 @@ def test_repository_has_no_machine_paths_or_secrets():
     hits = []
     for f in files:
         p = ROOT / f
-        if p.suffix in (".gz", ".png", ".jpg", ".joblib") or not p.is_file():
+        if (p.suffix in (".gz", ".png", ".jpg", ".joblib") or not p.is_file()
+                or p.resolve() == Path(__file__).resolve()):      # this file holds the pattern
             continue
         text = p.read_text(errors="ignore")
         hits += [f"{f}: {m.group(0)[:40]}" for m in pattern.finditer(text)]

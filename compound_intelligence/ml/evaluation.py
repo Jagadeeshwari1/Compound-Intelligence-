@@ -22,6 +22,11 @@ from sklearn.metrics import (
 from compound_intelligence.ml.features import CATEGORICAL, FEATURE_LABELS, FEATURES, NUMERIC
 
 
+def _num(v: float) -> str:
+    """Readable number for messages: one decimal (none for large values)."""
+    return f"{v:,.0f}" if abs(v) >= 1000 else f"{v:.1f}"
+
+
 def _round(x: float, nd: int = 3) -> float | None:
     return None if x is None or not np.isfinite(x) else round(float(x), nd)
 
@@ -141,9 +146,9 @@ def check_inputs(row: pd.Series, ranges: dict) -> dict[str, list[str]]:
         if pd.isna(v):
             missing.append(FEATURE_LABELS[c])
         elif r and (v < r["p01"] or v > r["p99"]):
-            outside.append(f"{FEATURE_LABELS[c]} {v:.4g} (training range "
-                           f"{r['p01']:.4g}–{r['p99']:.4g})")
+            outside.append(f"{FEATURE_LABELS[c]} {_num(v)} (training range "
+                           f"{_num(r['p01'])}–{_num(r['p99'])})")
             width = max(r["p99"] - r["p01"], abs(r["median"]) * 0.1, 1e-6)
             if v < r["p01"] - FAR_FACTOR * width or v > r["p99"] + FAR_FACTOR * width:
-                too_far.append(f"{FEATURE_LABELS[c]} {v:.4g}")
+                too_far.append(f"{FEATURE_LABELS[c]} {_num(v)}")
     return {"missing": missing, "unseen": unseen, "outside": outside, "too_far": too_far}

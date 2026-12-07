@@ -7,8 +7,8 @@ Use it against a local server or the deployed URL:
     python scripts/smoke_test.py https://<your-app>.streamlit.app
 
 It changes demo data the way a visitor would (assigns an alert, adds a note, logs one
-estimate, uploads one small synthetic CSV), so run it before restoring the demo data
-(Audit Trail & Admin → Restore the demo data), not after. Exit code 0 means every step
+estimate, uploads one small synthetic CSV), so pass --restore to finish by putting the demo
+data back (Audit Trail & Admin → Restore the demo data). Exit code 0 means every step
 passed. Screenshots of each step are written to smoke_screenshots/.
 """
 from __future__ import annotations
@@ -48,7 +48,20 @@ SHOTS = Path("smoke_screenshots")
 
 
 def see(page: Page, text: str, timeout: float = 60) -> None:
-    page.get_by_text(text, exact=False).first.wait_for(timeout=timeout * 1000)
+    page.get_by_text(text, exact=False).filter(visible=True).first.wait_for(
+        timeout=timeout * 1000)
+
+
+def tab(page: Page, name: str) -> None:
+    """Open a tab; retry while a page rerun swallows the click."""
+    loc = page.get_by_role("tab", name=name).first
+    for _ in range(5):
+        page.wait_for_timeout(1000)
+        loc.click()
+        page.wait_for_timeout(1000)
+        if loc.get_attribute("aria-selected") == "true":
+            return
+    raise AssertionError(f"tab {name!r} did not open")
 
 
 def go(page: Page, label: str) -> None:
@@ -96,7 +109,7 @@ def operations(page: Page) -> None:
     go(page, "🏭  Operations")
     see(page, "What the numbers say")
     see(page, "Good output")
-    page.get_by_role("tab", name="Mixers").click()
+    tab(page, "Mixers")
     see(page, "MIX-02")
 
 
@@ -108,9 +121,9 @@ def predictions(page: Page) -> None:
     page.get_by_text("Try your own values", exact=True).click()
     page.get_by_role("button", name="Estimate hardness").click()
     see(page, "Recorded in the prediction log")
-    page.get_by_role("tab", name="Process anomalies").click()
+    tab(page, "Process anomalies")
     see(page, "MIX-02")
-    page.get_by_role("tab", name="Model details").click()
+    tab(page, "Model details")
     see(page, "Technical details (for data analysts)")
 
 
@@ -125,15 +138,17 @@ def alerts(page: Page) -> None:
         "Smoke test: checked with the team.")
     page.get_by_role("button", name="Add note").click()
     see(page, "Note added.")
-    page.get_by_role("tab", name="Rules").click()
-    see(page, "LAB-03")
+    tab(page, "Rules")
+    see(page, "Every alert comes from one of these rules")
 
 
-@step("KPI definitions list every KPI")
+@step("KPI definitions cover every area")
 def kpi_definitions(page: Page) -> None:
     go(page, "📖  KPI definitions")
-    see(page, "First-pass yield")
-    see(page, "Materials short")
+    for heading in ("Production", "Quality", "Efficiency", "Inventory", "Equipment",
+                    "Predictive", "Alerts"):
+        page.get_by_role("heading", name=heading).first.wait_for()
+    see(page, "Status thresholds are illustrative")
 
 
 @step("Data upload: preview, load, then open the validation report")
@@ -168,11 +183,28 @@ def data_pages(page: Page) -> None:
             raise AssertionError(f"{label} shows a Python error")
 
 
+@step("Restore the demo data (Audit Trail & Admin)")
+def restore(page: Page) -> None:
+    go(page, "📜  Audit Trail & Admin")
+    page.get_by_text("Administration (demo environment)", exact=True).click()
+    page.get_by_label("Type RESTORE to confirm").fill("RESTORE")
+    page.get_by_role("button", name="Restore the demo data").click()
+    see(page, "Demo data restored", 120)
+    go(page, "🚨  Alerts")
+    see(page, "Open alerts")
+    go(page, "🔮  Predictions")
+    see(page, "Estimated hardness", 90)
+    assert not page.get_by_text("Data has been loaded since these models were trained"
+                                ).filter(visible=True).count(), "models still look out of date"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Smoke-test a running Compound Intelligence app")
     ap.add_argument("url", nargs="?", default="http://localhost:8501")
     ap.add_argument("--chrome", help="path to a Chrome/Chromium executable (optional)")
     ap.add_argument("--headed", action="store_true")
+    ap.add_argument("--restore", action="store_true",
+                    help="finish by restoring the demo data, undoing the test's changes")
     args = ap.parse_args()
     with sync_playwright() as p:
         kw = {"headless": not args.headed}
@@ -187,6 +219,8 @@ def main() -> int:
             for fn in (overview_drill, exec_report, operations, predictions, alerts,
                        kpi_definitions, upload, data_pages):
                 fn(page)
+            if args.restore:
+                restore(page)
         browser.close()
     width = max(len(n) for n, _, _ in STEPS)
     for name, ok, info in STEPS:
