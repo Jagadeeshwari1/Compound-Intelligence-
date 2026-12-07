@@ -63,6 +63,7 @@ python scripts/reset_demo.py --seed 7             # a different but equivalent d
 python scripts/generate_sample_data.py            # only regenerate data/sample/*.csv
 python scripts/load_sample_data.py --reset        # only reload the sample files
 python scripts/train_models.py                    # retrain the predictive models (~15 s)
+python scripts/run_alert_checks.py                # run every alert rule (~10 s)
 python scripts/reset_demo.py --no-train           # rebuild without training the models
 python scripts/generate_data_dictionary.py        # refresh docs/DATA_DICTIONARY.md
 python -m pytest                                  # run the automated tests
@@ -79,6 +80,7 @@ ruff check .                                      # lint
 | **Home** | Overview, quick start, and the one-click sample-data loader |
 | **Operations** | Production dashboard for managers: KPI cards, plain-English insights, plan vs actual, output by shift, mixer comparison, cycle time, downtime and order delivery, with filters and downloadable tables (see below) |
 | **Predictions** | Estimated hardness for a batch or for values you enter, batch quality risk, unusual mixer behaviour, and how each model was built and tested (see below) |
+| **Alerts** | Rule-based alerts with evidence, the rule or model that raised them, a suggested next step and batch / machine context; assign to teams, update review status, add notes, see the full history (see below) |
 | **Data Sources** | The twelve datasets: descriptions, record counts, upload status, required columns, templates and sample downloads |
 | **Data Upload** | Choose a dataset, upload a CSV, see the column check and a preview, then process it with a progress indicator |
 | **Data Validation** | Per import: counts, errors / warnings / info, filterable issue list, chart, every record with its status, and **Excel / CSV reports** |
@@ -132,6 +134,46 @@ the page has a **Retrain** button. Full details, results and limitations are in
 
 Estimates are never presented as guaranteed outcomes or approvals; the lab result decides.
 
+### Alerts
+
+Seventeen rules ([docs/ALERTS.md](docs/ALERTS.md), thresholds in `core/alert_rules.py`)
+cover four categories:
+- **Production:** readings outside the operating window, a mixer drifting from its usual
+  level, slow mixers, many unusual batches.
+- **Laboratory:** out-of-spec first results, repeated failures on one mixer, failures that
+  share a material lot, data warnings, untested batches, high estimated risk.
+- **Inventory:** days of cover below lead time, stock below reorder point, expiring lots.
+- **Equipment:** unusual unplanned downtime, repeated breakdowns, overdue maintenance or
+  calibration.
+
+Fourteen rules are deterministic; three use model outputs and run only while that model is
+Active (passed its evaluation).
+
+Each alert shows:
+- category and priority;
+- the affected record;
+- why it was raised, with the numbers;
+- supporting evidence;
+- the rule (and model, if any);
+- a suggested next step and team;
+- its review status.
+
+Batch, machine, lot or material context sits underneath.
+
+Checks run after `reset_demo.py`, from `scripts/run_alert_checks.py`, or with **Run checks
+now**. Re-running updates open alerts instead of duplicating them. A closed alert comes back
+only if newer data shows the condition still holds.
+
+The demo has no real sign-in. Pick who is acting at the top of the page:
+- **Management, Operations and Quality** can assign alerts, dismiss them and reopen them.
+- **The responsible team** can move its alerts through Acknowledged, Investigating and
+  Resolved.
+- **Anyone** can add notes.
+
+Resolving or dismissing an alert needs a note. Every change is kept in the alert's history.
+Resolving an alert records the investigation only: the app never approves or rejects a
+batch, changes a machine or schedule, changes a lot status or orders material.
+
 ### The synthetic plant
 
 - Four internal mixers (MIX-01 to MIX-04) and sixteen two-roll mills, among 100 assets.
@@ -143,6 +185,11 @@ Estimates are never presented as guaranteed outcomes or approvals; the lab resul
   what the tests and the committed `data/sample/` files use; the demo default of 20 gives
   about 20,000 batches and keeps the mixers running about two thirds of their planned time.
   Demo files are written to `storage/demo_data/` so they are never committed.
+- Stock follows consumption: older lots are nearly used up and recent deliveries are still
+  mostly full. Three problems are planted (`PLANTED_SCENARIOS.md`):
+  - **A:** mixer MIX-02 misses its maintenance and drifts hot.
+  - **B:** an off-grade carbon black lot.
+  - **C:** polychloroprene (RM-CR-W) deliveries fall short, leaving about a week of cover.
 
 ### What happens to a file
 1. **File checks** — `.csv` only, ≤ 50 MB, not binary, readable encoding, no repeated or
@@ -216,6 +263,8 @@ compound_intelligence/
     units.py, parsing.py       unit conversion; safe date/number parsing
     reference_context.py       snapshot of loaded keys used by cross-dataset checks
     kpi_definitions.py         KPI registry: definition, formula, status thresholds
+    alert_rules.py             the alert rule book: conditions, thresholds, teams, next steps
+    permissions.py             who may assign, move, dismiss and reopen alerts
   data/                        ingestion and data quality
     ingestion.py               file checks, CSV reading, header mapping, raw-file storage
     validation.py              rule engine (error / warning / info)
@@ -230,9 +279,15 @@ compound_intelligence/
     migrations.py              schema version check
     repositories.py            read queries returning DataFrames (the only SQL the app uses)
     model_registry.py          model register and prediction log
+    alert_store.py             alerts and their history
   services/
     filters.py                 the shared filter set and how it applies to each record type
     operations.py              every Operations figure, trend, comparison and insight
+  alerts/                      rule engine, alert workflow and alert context (above ml)
+    data.py, rules.py          plant data for the checks; one function per rule
+    engine.py                  run the checks; update open alerts, never duplicate
+    workflow.py                assign, change status, add notes, with permission checks
+    context.py                 batch, machine, lot and material context for an alert
   ml/
     features.py                model inputs, outcomes and the time-based split (leakage rules)
     estimators.py              baselines and candidate models (scikit-learn pipelines)
@@ -245,18 +300,19 @@ compound_intelligence/
     components.py, charts.py   shared helpers and Plotly chart builders
     pages/                     one module per sidebar page (operations.py is the dashboard)
 scripts/                       reset demo, generate / load sample data, data dictionary
-tests/                         pytest suite (265 tests)
+tests/                         pytest suite (287 tests)
 docs/                          design, data dictionary
 ```
 
-Layer rule, enforced by `tests/test_architecture.py`: core < db < data < services < ml < ui.
+Layer rule, enforced by `tests/test_architecture.py`:
+core < db < data < services < ml < alerts < ui.
 A module may import only from its own layer or a lower one.
 
 ---
 
 ## 7. Tests
 
-`python -m pytest` runs 265 tests (about 2 minutes); coverage of the non-UI code is 96%.
+`python -m pytest` runs 287 tests (about 2 minutes); coverage of the non-UI code is 96%.
 
 | Area | File |
 |---|---|
@@ -271,6 +327,7 @@ A module may import only from its own layer or a lower one.
 | Full sample run checked against every injected problem | `test_sample_data.py` |
 | Operations KPIs by hand, filters, missing values, empty selections, insights; figures checked against SQL and each other on the sample | `test_operations.py` |
 | Predictive models: no outcome or after-the-fact inputs, backward-looking features, first results only, time split and folds, unseen and missing inputs, baselines, prediction ranges, persistence and tamper detection, the risk evidence gate, anomaly detection of the planted drift, wording, the Predictions page | `test_ml.py` |
+| Alerts: rules find the planted problems, grouping and explaining-away, usable-stock arithmetic, required fields on every alert, model rules only with evaluated models, no duplicates on re-run, closed alerts stay closed, permissions, full history, wording, the Alerts page | `test_alerts.py` |
 | Layer order of imports | `test_architecture.py` |
 | Every UI page renders (empty and loaded); Operations filters, empty selection and reset | `test_app_pages.py` |
 
@@ -292,19 +349,24 @@ A module may import only from its own layer or a lower one.
 - One-command demo rebuild with planted, documented scenarios.
 
 ### Not yet done (later steps, or limitations of the prototype)
-- **No user accounts or permissions.** Names typed into the app are recorded but not verified.
+- **No real user accounts.** Alert permissions are enforced by role, but the acting user is
+  chosen on the page (demo sign-in). Names typed elsewhere are recorded but not verified.
 - **Quarantined records can't be released from inside the app.** The correction route is to
   fix the source file and re-import it. A review only records the decision.
 - **No database or API connectors.** Data comes in through CSV upload only.
 - **Records can't be deleted or replaced deliberately.** A changed version of a loaded record
   is always held for review, so there is no approved correction workflow yet.
 - **Slash dates are always read as MM/DD/YYYY** (a documented assumption, logged on use).
-- **Quality, traceability, alerts and issue assignment are not built yet.**
+- **The quality dashboard and traceability screens are not built yet.** (Alerts already show
+  the batches behind a lot or mixer problem.)
+- **Alerts are checked on demand** (button, script or demo rebuild), not on a schedule, and
+  people are not notified by email or chat.
 - **Models are retrained by hand** (button or script), never automatically, and the quality-
   risk model mainly learns the planted mixer drift; see the model card for its limits.
 - **The small sample (`--scale 1`) leaves the mixers almost idle** (utilization about 3%).
   Use the default demo scale for realistic utilization.
-- **Schema upgrades rebuild the demo.** A database from an older version is refused with an
+- **Schema upgrades rebuild the demo.** Phase 5 moved the schema to version 3, so run
+  `python scripts/reset_demo.py` once after updating. A database from an older version is refused with an
   instruction to run `reset_demo.py`; data-preserving migrations are an enterprise feature.
 - **SQLite suits a single site.** A multi-user deployment would move to a server database.
   The SQLAlchemy layer is written to make that move straightforward.

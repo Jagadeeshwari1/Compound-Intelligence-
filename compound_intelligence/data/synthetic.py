@@ -112,6 +112,9 @@ SCENARIO_A_DRIFT_CAP_C = 14.0
 SCENARIO_A_HARDNESS_PER_C = 0.6               # Shore A per °C of drift (over-mixing/scorch)
 SCENARIO_A_MOONEY_PER_C = 0.6
 SCENARIO_B_WINDOW = (date(2025, 7, 1), date(2025, 10, 15))
+SCENARIO_C_MATERIAL = "RM-CR-W"               # polychloroprene: recent deliveries fell short
+SCENARIO_C_DAYS = 30                          # deliveries in the last 30 days were short
+STOCK_IN_USE_DAYS = 21                        # lots received this recently are still full
 SCENARIO_B_TENSILE_DROP = 5.5                 # MPa
 SCENARIO_B_ELONGATION_DROP = 70.0             # %
 
@@ -238,6 +241,7 @@ class Generator:
         if scale < 1:
             raise ValueError("scale must be at least 1")
         self.r = random.Random(seed)
+        self.seed = seed
         self.scale = int(scale)
         self.data = SyntheticData()
         self.data_end = DATA_TODAY   # replaced by the last production day once batches exist
@@ -715,11 +719,41 @@ class Generator:
                     "recorded_at": _dt(b["_start"] + timedelta(minutes=r.randint(0, 10))),
                     "_lot": lot, "_batch": b,
                 })
-        for lot in lots:
-            lot["_qty"] = max(lot["_qty"], lot["_used"] * 1.1)
-            lot["quantity_received"] = _num(lot["_qty"], 0)
-            lot["quantity_on_hand"] = _num(max(lot["_qty"] - lot["_used"], 0), 1)
+        self._stock_levels(lots)
         return cons
+
+    def _stock_levels(self, lots):
+        """Received quantities that follow consumption, so stock on hand is realistic.
+
+        A lot that was drawn from and received more than three weeks before the last
+        production day was bought to cover what was used: only a small remainder is left.
+        Recent lots are still mostly full. Scenario C: deliveries of one material in the last
+        30 days were short (just enough for what was used), its unused recent lots have not
+        arrived yet and its older unused lots are held in quarantine, so it is close to
+        running out. A separate random stream keeps every
+        other table identical to the data generated before stock levels were modelled."""
+        qr = random.Random(f"stock-{self.seed}")
+        end = self.data_end
+        recent = end - timedelta(days=STOCK_IN_USE_DAYS)
+        short_from = end - timedelta(days=SCENARIO_C_DAYS)
+        self.short_lots = []
+        for lot in lots:
+            used, short = lot["_used"], lot["material_code"] == SCENARIO_C_MATERIAL
+            if used > 0 and (lot["_rec"] < recent or (short and lot["_rec"] >= short_from)):
+                lot["_qty"] = math.ceil(used * qr.uniform(1.0, 1.05) / 25) * 25
+            else:
+                lot["_qty"] = max(lot["_qty"], used * 1.1)
+            if short and used == 0 and lot["_rec"] < short_from:
+                lot["qc_status"] = "Quarantine"      # held after a supplier quality complaint
+            if short and used == 0 and short_from <= lot["_rec"] <= end:
+                lot["_rec"] = end + timedelta(days=qr.randint(10, 25))   # not arrived yet
+                lot["received_date"] = _d(lot["_rec"])
+                lot["expiry_date"] = _d(lot["_rec"] + timedelta(
+                    days=MATERIAL_INFO[lot["material_code"]][5]))
+            if short and short_from <= lot["_rec"] <= end:
+                self.short_lots.append(lot["lot_id"])
+            lot["quantity_received"] = _num(lot["_qty"], 0)
+            lot["quantity_on_hand"] = _num(max(lot["_qty"] - used, 0), 1)
 
     def _scenario_b_lot(self, cons):
         """Pick the carbon black lot that fed the most batches in the window (Scenario B)."""
@@ -882,7 +916,27 @@ class Generator:
                   "compounds": sorted({b["compound_code"] for b in b_rows}),
                   "mixers": sorted({b["machine_id"] for b in b_rows})},
             "tightened_hardness_specs": self.tightened,
+            "C": self._scenario_c_summary(),
         }
+
+    def _scenario_c_summary(self) -> dict:
+        lots = self.data.tables["inventory_lots"]
+        cons = self.data.tables["material_consumption"]
+        end = self.data_end
+        mine = [lt for lt in lots if lt["material_code"] == SCENARIO_C_MATERIAL]
+        on_hand = sum(max(lt["_qty"] - lt["_used"], 0) for lt in mine
+                      if lt["_rec"] <= end and lt["qc_status"] == "Released")
+        used_30 = sum(float(c["quantity_used"]) for c in cons
+                      if c["material_code"] == SCENARIO_C_MATERIAL
+                      and c["_batch"]["_start"].date() > end - timedelta(days=30))
+        per_day = used_30 / 30
+        return {"material": SCENARIO_C_MATERIAL, "name": MATERIAL_INFO[SCENARIO_C_MATERIAL][1],
+                "lead_time_days": MATERIAL_INFO[SCENARIO_C_MATERIAL][4],
+                "released_on_hand_kg": round(on_hand), "use_per_day_kg": round(per_day),
+                "days_of_cover": round(on_hand / per_day, 1) if per_day else None,
+                "short_lots": len(self.short_lots),
+                "late_lots": sum(lt["_rec"] > end for lt in mine
+                                 if lt["lot_id"] in self.short_lots)}
 
     def data_cons_lookup(self, lot_id):
         return [c for c in self.data.tables["material_consumption"] if c["lot_id"] == lot_id]
@@ -1277,7 +1331,7 @@ LAB_HEADER_STYLE = {"test_id": "Test ID", "batch_id": "Batch ID", "test_type": "
 
 
 def scenarios_markdown(data: SyntheticData, seed: int) -> str:
-    a, b = data.scenarios["A"], data.scenarios["B"]
+    a, b, c = data.scenarios["A"], data.scenarios["B"], data.scenarios["C"]
     return f"""# Planted scenarios (seed {seed})
 
 {ILLUSTRATIVE_HEADER}
@@ -1318,6 +1372,20 @@ tightened from 1 June 2025 for {", ".join(data.scenarios["tightened_hardness_spe
   {SCENARIO_B_ELONGATION_DROP:g}% low; {b["tensile_tests"]} of them have a tensile test.
 - Expected path in the app: low-tensile out-of-spec alerts → traceability shows the shared lot →
   forward trace lists every batch that used it → issue for quality.
+
+## Scenario C: polychloroprene is running short
+
+- Deliveries of {c["material"]} ({c["name"]}) in the last {SCENARIO_C_DAYS} days were short (just
+  enough for what was used), and {c["late_lots"]} of the lots due in that period have not arrived
+  yet (received after the last production day). Its older unused lots are held in quarantine
+  after a supplier quality complaint.
+- On the last production day it has about {c["released_on_hand_kg"]:,} kg of released stock
+  against about {c["use_per_day_kg"]:,} kg used per day: roughly {c["days_of_cover"]} days of
+  cover, with a {c["lead_time_days"]}-day supplier lead time.
+- Stock of every other material follows consumption: older lots are nearly used up and recent
+  deliveries are still mostly full.
+- Expected path in the app: shortage alert for {c["material"]} → open orders that need it →
+  purchasing decides (the app does not order anything).
 """
 
 

@@ -49,25 +49,25 @@ inventory_lots,LOT-25-00109,Quantities in pounds,Info; converted to kg
 inventory_lots,LOT-25-00441,Quantities in pounds,Info; converted to kg
 inventory_lots,LOT-25-00497,Quantities in pounds,Info; converted to kg
 inventory_lots,LOT-25-00071,Quantities in pounds,Info; converted to kg
-inventory_lots,LOT-25-00453,Quantities in grams,Info; converted to kg
-inventory_lots,LOT-24-00223,Quantities in grams,Info; converted to kg
-inventory_lots,LOT-25-00305,Quantities in grams,Info; converted to kg
-inventory_lots,LOT-25-00239,Expiry before receipt,Error; quarantined
-inventory_lots,LOT-25-00264,Expiry before receipt,Error; quarantined
+inventory_lots,LOT-25-00411,Quantities in grams,Info; converted to kg
+inventory_lots,LOT-24-00208,Quantities in grams,Info; converted to kg
+inventory_lots,LOT-25-00271,Quantities in grams,Info; converted to kg
+inventory_lots,LOT-25-00238,Expiry before receipt,Error; quarantined
+inventory_lots,LOT-25-00259,Expiry before receipt,Error; quarantined
 inventory_lots,LOT-25-00483,Missing expiry date,Warning
-inventory_lots,LOT-24-00415,Missing expiry date,Warning
+inventory_lots,LOT-25-00416,Missing expiry date,Warning
 inventory_lots,LOT-25-00253,Missing expiry date,Warning
 inventory_lots,LOT-25-00041,Unknown unit 'bags',Error; quarantined
 inventory_lots,LOT-25-00204,Unknown unit 'bags',Error; quarantined
+inventory_lots,LOT-25-00438,US date format,Info; standardized
 inventory_lots,LOT-24-00437,US date format,Info; standardized
-inventory_lots,LOT-25-00436,US date format,Info; standardized
 inventory_lots,LOT-24-00352,US date format,Info; standardized
 inventory_lots,LOT-24-00141,Lower-case QC status,Standardized
 inventory_lots,LOT-24-00058,Lower-case QC status,Standardized
 inventory_lots,LOT-24-00389,On hand exceeds received,Warning
 inventory_lots,LOT-24-00247,Exact duplicate row,Warning; copy quarantined
 inventory_lots,LOT-25-00345,Exact duplicate row,Warning; copy quarantined
-inventory_lots,LOT-24-00403,Same lot ID with different location,Error; both rows quarantined
+inventory_lots,LOT-25-00402,Same lot ID with different location,Error; both rows quarantined
 production_batches,B-2025-00304,Temperature in °F,Info; converted to °C
 production_batches,B-2025-00324,Temperature in °F,Info; converted to °C
 production_batches,B-2025-00428,Temperature in °F,Info; converted to °C

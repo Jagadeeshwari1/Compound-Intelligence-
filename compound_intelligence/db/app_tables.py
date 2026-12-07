@@ -1,4 +1,4 @@
-"""App-owned tables: demo users, alerts, issues and their history, ML models and predictions.
+"""App-owned tables: demo users, alerts and their history, ML models and predictions.
 
 These are written by the application itself (never by file uploads). They hold review
 decisions and analysis results only; nothing here changes production data. Allowed values
@@ -10,7 +10,6 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
-    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -25,12 +24,13 @@ from sqlalchemy import (
 
 ROLES = ("Management", "Operations", "Production", "Inventory", "Laboratory", "Quality",
          "Maintenance", "R&D", "Data Analyst")
-SEVERITIES = ("High", "Medium", "Low")
-ALERT_STATUSES = ("New", "Acknowledged", "Converted", "Dismissed")
-ENTITY_TYPES = ("batch", "lot", "machine", "order", "material", "compound")
-ISSUE_STATUSES = ("Open", "In Progress", "Resolved", "Closed")
-ISSUE_CATEGORIES = ("Quality", "Equipment", "Inventory", "Production", "Data")
 PRIORITIES = ("High", "Medium", "Low")
+ALERT_CATEGORIES = ("Production", "Laboratory", "Inventory", "Equipment")
+ALERT_STATUSES = ("New", "Acknowledged", "Investigating", "Resolved", "Dismissed")
+OPEN_STATUSES = ("New", "Acknowledged", "Investigating")
+ALERT_SOURCES = ("Rule", "Model")
+ENTITY_TYPES = ("batch", "lot", "machine", "order", "material", "compound")
+ALERT_ACTIONS = ("Created", "Assigned", "Status changed", "Note", "Evidence updated")
 MODEL_STATUSES = ("Candidate", "Active", "Retired")
 
 
@@ -52,63 +52,64 @@ def build_app_tables(md: MetaData) -> dict[str, Table]:
         "alerts", md,
         Column("alert_id", String(16), primary_key=True),
         Column("rule_id", String(40), nullable=False),
-        Column("severity", String(8), nullable=False),
-        Column("entity_type", String(16), nullable=False),
-        Column("entity_id", String(64), nullable=False),
-        Column("title", String(255), nullable=False),
-        Column("evidence_json", Text, nullable=False),
-        Column("suggested_check", Text),
-        Column("detected_at", DateTime, nullable=False),
-        Column("status", String(16), nullable=False, default="New"),
-        Column("reviewed_by", String(16), ForeignKey("app_users.user_id")),
-        Column("reviewed_at", DateTime),
-        Column("review_note", Text),
-        Column("dedupe_key", String(200), nullable=False, unique=True),
-        _in("severity", SEVERITIES, "ck_alerts_severity"),
-        _in("status", ALERT_STATUSES, "ck_alerts_status"),
-        _in("entity_type", ENTITY_TYPES, "ck_alerts_entity_type"),
-        CheckConstraint("status NOT IN ('Dismissed') OR review_note IS NOT NULL",
-                        name="ck_alerts_dismiss_needs_reason"),
-        Index("ix_alerts_status", "status"),
-        Index("ix_alerts_entity", "entity_type", "entity_id"),
-    )
-    issues = Table(
-        "issues", md,
-        Column("issue_id", String(16), primary_key=True),
-        Column("alert_id", String(16), ForeignKey("alerts.alert_id")),
-        Column("title", String(255), nullable=False),
-        Column("description", Text),
+        Column("source", String(8), nullable=False),
+        Column("model_id", String(32), ForeignKey("model_registry.model_id")),
         Column("category", String(16), nullable=False),
         Column("priority", String(8), nullable=False),
-        Column("assigned_to", String(16), ForeignKey("app_users.user_id"), nullable=False),
-        Column("created_by", String(16), ForeignKey("app_users.user_id"), nullable=False),
-        Column("status", String(16), nullable=False, default="Open"),
-        Column("due_date", Date),
-        Column("resolution_note", Text),
-        Column("created_at", DateTime, nullable=False),
+        Column("entity_type", String(16), nullable=False),
+        Column("entity_id", String(64), nullable=False),
+        Column("batch_id", String(64)),          # context for filtering, when there is one
+        Column("machine_id", String(64)),
+        Column("title", String(255), nullable=False),
+        Column("explanation", Text, nullable=False),
+        Column("evidence_json", Text, nullable=False),
+        Column("suggested_next_step", Text, nullable=False),
+        Column("suggested_team", String(32), nullable=False),
+        Column("detected_at", DateTime, nullable=False),
+        Column("last_detected_at", DateTime, nullable=False),
+        Column("data_as_of", DateTime),           # the latest data the check looked at
+        Column("status", String(16), nullable=False, default="New"),
+        Column("assigned_team", String(32)),
+        Column("assigned_to", String(16), ForeignKey("app_users.user_id")),
         Column("updated_at", DateTime, nullable=False),
-        _in("status", ISSUE_STATUSES, "ck_issues_status"),
-        _in("category", ISSUE_CATEGORIES, "ck_issues_category"),
-        _in("priority", PRIORITIES, "ck_issues_priority"),
-        CheckConstraint("status NOT IN ('Resolved', 'Closed') OR resolution_note IS NOT NULL",
-                        name="ck_issues_resolution_note"),
-        Index("ix_issues_status", "status"),
-        Index("ix_issues_assigned", "assigned_to"),
-        # one issue per alert at most
-        Index("uq_issues_alert", "alert_id", unique=True,
-              sqlite_where=text("alert_id IS NOT NULL")),
+        Column("updated_by", String(16), ForeignKey("app_users.user_id")),
+        Column("resolution_note", Text),
+        Column("dedupe_key", String(200), nullable=False, unique=True),
+        _in("source", ALERT_SOURCES, "ck_alerts_source"),
+        _in("category", ALERT_CATEGORIES, "ck_alerts_category"),
+        _in("priority", PRIORITIES, "ck_alerts_priority"),
+        _in("status", ALERT_STATUSES, "ck_alerts_status"),
+        _in("entity_type", ENTITY_TYPES, "ck_alerts_entity_type"),
+        _in("suggested_team", ROLES, "ck_alerts_suggested_team"),
+        CheckConstraint("assigned_team IS NULL OR assigned_team IN ("
+                        + ", ".join(f"'{r}'" for r in ROLES) + ")",
+                        name="ck_alerts_assigned_team"),
+        CheckConstraint("source = 'Rule' OR model_id IS NOT NULL",
+                        name="ck_alerts_model_needs_model_id"),
+        CheckConstraint("status NOT IN ('Resolved', 'Dismissed') OR "
+                        "(resolution_note IS NOT NULL AND length(trim(resolution_note)) > 0)",
+                        name="ck_alerts_closing_needs_note"),
+        Index("ix_alerts_status", "status"),
+        Index("ix_alerts_category", "category"),
+        Index("ix_alerts_entity", "entity_type", "entity_id"),
+        Index("ix_alerts_rule_entity", "rule_id", "entity_id"),
     )
-    issue_events = Table(
-        "issue_events", md,
-        Column("issue_event_id", Integer, primary_key=True, autoincrement=True),
-        Column("issue_id", String(16), ForeignKey("issues.issue_id"), nullable=False),
-        Column("actor_id", String(16), ForeignKey("app_users.user_id"), nullable=False),
+    alert_events = Table(
+        "alert_events", md,
+        Column("event_id", Integer, primary_key=True, autoincrement=True),
+        Column("alert_id", String(16), ForeignKey("alerts.alert_id"), nullable=False),
+        Column("actor_id", String(16), ForeignKey("app_users.user_id")),   # NULL = system
         Column("at", DateTime, nullable=False),
-        Column("action", String(40), nullable=False),
+        Column("action", String(24), nullable=False),
         Column("from_status", String(16)),
         Column("to_status", String(16)),
+        Column("team", String(32)),
+        Column("assignee", String(16), ForeignKey("app_users.user_id")),
         Column("note", Text),
-        Index("ix_issue_events_issue", "issue_id"),
+        _in("action", ALERT_ACTIONS, "ck_alert_events_action"),
+        CheckConstraint("action != 'Note' OR (note IS NOT NULL AND length(trim(note)) > 0)",
+                        name="ck_alert_events_note_text"),
+        Index("ix_alert_events_alert", "alert_id"),
     )
     models = Table(
         "model_registry", md,
@@ -144,5 +145,5 @@ def build_app_tables(md: MetaData) -> dict[str, Table]:
                         name="ck_predictions_range"),
         Index("ix_predictions_model", "model_id"),
     )
-    return {"app_users": users, "alerts": alerts, "issues": issues,
-            "issue_events": issue_events, "model_registry": models, "predictions": predictions}
+    return {"app_users": users, "alerts": alerts, "alert_events": alert_events,
+            "model_registry": models, "predictions": predictions}

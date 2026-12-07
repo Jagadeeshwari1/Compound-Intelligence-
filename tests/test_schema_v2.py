@@ -50,7 +50,7 @@ def test_natural_key_unique_constraints(db):
 
 def test_app_tables_exist(db):
     tables = set(inspect(db.engine).get_table_names())
-    assert {"app_users", "alerts", "issues", "issue_events", "model_registry",
+    assert {"app_users", "alerts", "alert_events", "model_registry",
             "predictions", "schema_version"} <= tables
 
 
@@ -149,11 +149,17 @@ def _user(c, uid="U-001", role="Quality"):
                    "VALUES (:u, 'Test', :r, 1)"), {"u": uid, "r": role})
 
 
-def _alert(c, aid="AL-000001", status="New", note=None, key="k1"):
-    c.execute(text("INSERT INTO alerts (alert_id, rule_id, severity, entity_type, entity_id, "
-                   "title, evidence_json, detected_at, status, review_note, dedupe_key) VALUES "
-                   "(:a, 'QC_OUT_OF_SPEC', 'High', 'batch', 'B-1', 't', '{}', :d, :s, :n, :k)"),
-              {"a": aid, "d": datetime(2025, 1, 1), "s": status, "n": note, "k": key})
+def _alert(c, aid="AL-000001", status="New", note=None, key="k1", source="Rule",
+           model_id=None, team=None):
+    t = datetime(2025, 1, 1)
+    c.execute(text(
+        "INSERT INTO alerts (alert_id, rule_id, source, model_id, category, priority, "
+        "entity_type, entity_id, title, explanation, evidence_json, suggested_next_step, "
+        "suggested_team, detected_at, last_detected_at, status, assigned_team, updated_at, "
+        "resolution_note, dedupe_key) VALUES (:a, 'LAB-01', :src, :m, 'Laboratory', 'High', "
+        "'batch', 'B-1', 't', 'why', '{}', 'check', 'Quality', :d, :d, :s, :team, :d, :n, :k)"),
+        {"a": aid, "d": t, "s": status, "n": note, "k": key, "src": source, "m": model_id,
+         "team": team})
 
 
 def test_app_table_checks(db):
@@ -163,29 +169,33 @@ def test_app_table_checks(db):
         _user(c, "U-002", role="Wizard")                      # role not allowed
     with pytest.raises(IntegrityError), db.begin() as c:
         _alert(c, status="Dismissed")                         # dismiss needs a reason
+    with pytest.raises(IntegrityError), db.begin() as c:
+        _alert(c, status="Resolved", note="  ")               # resolve needs a real note
     with db.begin() as c:
         _alert(c, "AL-000002", status="Dismissed", note="known trial batch", key="k2")
     with pytest.raises(IntegrityError), db.begin() as c:
         _alert(c, "AL-000003", key="k2")                      # same dedupe key twice
+    with pytest.raises(IntegrityError), db.begin() as c:
+        _alert(c, "AL-000004", key="k4", source="Model")      # model alert needs its model
+    with pytest.raises(IntegrityError), db.begin() as c:
+        _alert(c, "AL-000005", key="k5", team="Wizards")      # unknown team
 
 
-def test_issue_rules(db):
-    now = datetime(2025, 1, 1)
-    ins = text("INSERT INTO issues (issue_id, alert_id, title, category, priority, assigned_to, "
-               "created_by, status, resolution_note, created_at, updated_at) VALUES "
-               "(:i, :a, 't', 'Quality', 'High', 'U-001', 'U-001', :s, :n, :t, :t)")
+def test_alert_history_rules(db):
+    ins = text("INSERT INTO alert_events (alert_id, actor_id, at, action, note) "
+               "VALUES ('AL-000001', :u, :t, :a, :n)")
+    t = datetime(2025, 1, 2)
     with db.begin() as c:
         _user(c)
         _alert(c)
-        c.execute(ins, {"i": "IS-0001", "a": "AL-000001", "s": "Open", "n": None, "t": now})
-    with pytest.raises(IntegrityError), db.begin() as c:   # one issue per alert
-        c.execute(ins, {"i": "IS-0002", "a": "AL-000001", "s": "Open", "n": None, "t": now})
-    with pytest.raises(IntegrityError), db.begin() as c:   # resolving needs a note
-        c.execute(ins, {"i": "IS-0003", "a": None, "s": "Resolved", "n": None, "t": now})
-    with pytest.raises(IntegrityError), db.begin() as c:   # assignee must exist
-        c.execute(text("INSERT INTO issues (issue_id, title, category, priority, assigned_to, "
-                       "created_by, status, created_at, updated_at) VALUES ('IS-0004', 't', "
-                       "'Quality', 'High', 'U-404', 'U-001', 'Open', :t, :t)"), {"t": now})
+        c.execute(ins, {"u": "U-001", "t": t, "a": "Note", "n": "checked the mixer log"})
+        c.execute(ins, {"u": None, "t": t, "a": "Created", "n": None})   # system action
+    with pytest.raises(IntegrityError), db.begin() as c:   # a note needs text
+        c.execute(ins, {"u": "U-001", "t": t, "a": "Note", "n": ""})
+    with pytest.raises(IntegrityError), db.begin() as c:   # unknown action
+        c.execute(ins, {"u": "U-001", "t": t, "a": "Approved batch", "n": None})
+    with pytest.raises(IntegrityError), db.begin() as c:   # actor must exist
+        c.execute(ins, {"u": "U-404", "t": t, "a": "Note", "n": "x"})
 
 
 def test_one_active_model_per_target_and_prediction_range(db):

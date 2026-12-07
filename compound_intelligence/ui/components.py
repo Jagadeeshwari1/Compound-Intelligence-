@@ -45,6 +45,10 @@ section[data-testid="stSidebar"] { background:#f6f8fb; }
 section[data-testid="stSidebar"] .ci-brand { font-weight:700; font-size:1.15rem; color:var(--ci-navy); }
 section[data-testid="stSidebar"] .ci-brand-sub { color:var(--ci-muted); font-size:.8rem; margin-bottom:.6rem; }
 div[data-testid="stMetricValue"] { font-size: 1.55rem; }
+table.ci-facts { width:100%; border-collapse:collapse; font-size:.9rem; margin:.1rem 0 .8rem 0; }
+table.ci-facts td { border-bottom:1px solid var(--ci-line); padding:.32rem .4rem;
+  vertical-align:top; }
+table.ci-facts td:first-child { color:var(--ci-muted); width:42%; }
 </style>
 """
 
