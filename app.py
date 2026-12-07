@@ -19,6 +19,7 @@ from compound_intelligence.ui.pages import (
     home,
     operations,
     pipeline_monitoring,
+    predictions,
 )
 
 st.set_page_config(page_title=config.APP_NAME, page_icon="🧪",
@@ -28,6 +29,7 @@ ui.inject_css()
 PAGES = {
     "🏠  Home": home,
     "🏭  Operations": operations,
+    "🔮  Predictions": predictions,
     "🗂️  Data Sources": data_sources,
     "⬆️  Data Upload": data_upload,
     "✅  Data Validation": data_validation,

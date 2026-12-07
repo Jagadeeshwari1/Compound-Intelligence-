@@ -7,6 +7,7 @@ import streamlit as st
 
 from compound_intelligence.core import config
 from compound_intelligence.core.schemas import DATASETS
+from compound_intelligence.data import reporting
 from compound_intelligence.data.pipeline import Pipeline
 from compound_intelligence.db.database import Database
 
@@ -161,3 +162,36 @@ def select_import(db: Database, key: str, label: str = "Choose an import") -> in
                 default = i
     choice = st.selectbox(label, labels, index=default, key=key)
     return opts[choice]
+
+
+def dash(df: pd.DataFrame, columns: dict[str, str]) -> pd.DataFrame:
+    """Show blank values as a dash instead of 'None' (columns: name -> format string)."""
+    df = df.copy()
+    for col, fmt in columns.items():
+        if col in df:
+            df[col] = df[col].map(lambda v, f=fmt: f.format(v) if pd.notna(v) else "—")
+    return df
+
+
+def table(df: pd.DataFrame, config: dict, filename: str, key: str,
+          height: int | str = "auto", dashed: dict[str, str] | None = None) -> None:
+    if df.empty:
+        st.info("No rows for this selection.")
+        return
+    shown = dash(df, dashed) if dashed else df
+    if isinstance(height, int) and len(df) < 8:
+        height = "auto"     # short tables fit their rows instead of showing empty ones
+    if dashed:  # a dashed column is text now: keep its label, drop the number format
+        numeric = {k for k in dashed if pd.api.types.is_numeric_dtype(df[k]) or
+                   pd.api.types.is_datetime64_any_dtype(df[k])}
+        config = {k: st.column_config.TextColumn(
+            v.get("label") if isinstance(v, dict) else v,
+            alignment="right" if k in numeric else "left")
+            if k in dashed else v for k, v in config.items()}
+    st.dataframe(shown, hide_index=True, width="stretch", height=height, column_config=config)
+    st.download_button("Download table (CSV)", reporting.dataframe_csv(df), filename,
+                       "text/csv", key=key)
+
+
+def num_col(label, fmt="%.1f", **kw):
+    return st.column_config.NumberColumn(label, format=fmt, **kw)

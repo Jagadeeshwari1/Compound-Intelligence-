@@ -139,3 +139,157 @@ def order_states(counts: pd.DataFrame, title: str) -> go.Figure:
     fig.update_xaxes(title="orders", showgrid=True, gridcolor="#eef1f4",
                      range=[0, max(1, data["orders"].max()) * 1.15])
     return style_figure(fig, 60 + 40 * len(data) + 60)
+
+
+# ------------------------------------------------------------------------ predictions
+
+INK = "#1d2733"
+BAND = "rgba(154,165,177,0.18)"
+
+
+def prediction_range(pred: float, low: float, high: float, actual: float | None,
+                     lower: float | None, upper: float | None, unit: str,
+                     title: str) -> go.Figure:
+    """One batch: the estimate and its range, the actual result and the spec limits."""
+    fig = go.Figure()
+    xs = [v for v in (low, high, actual, lower, upper) if v is not None and pd.notna(v)]
+    lo_x, hi_x = min(xs), max(xs)
+    pad = max(1.0, (hi_x - lo_x) * 0.25)
+    if lower is not None and pd.notna(lower) or upper is not None and pd.notna(upper):
+        a = lower if lower is not None and pd.notna(lower) else lo_x - pad
+        b = upper if upper is not None and pd.notna(upper) else hi_x + pad
+        fig.add_shape(type="rect", x0=a, x1=b, y0=-0.5, y1=2.5, fillcolor=BAND, line_width=0,
+                      layer="below")
+        for v, side in ((lower, "Lower spec limit"), (upper, "Upper spec limit")):
+            if v is not None and pd.notna(v):
+                fig.add_vline(x=v, line_color=REFERENCE, line_width=1, line_dash="dot",
+                              annotation_text=f"{side} {v:g}",
+                              annotation_position="bottom left" if side.startswith("Lower")
+                              else "bottom right",
+                              annotation_font_color=REFERENCE, annotation_font_size=12)
+    fig.add_trace(go.Scatter(
+        x=[low, high], y=[1, 1], mode="lines", line=dict(color=BLUE, width=12),
+        name="Estimate range", hovertemplate=f"Range %{{x:.1f}} {unit}<extra></extra>"))
+    fig.add_trace(go.Scatter(
+        x=[pred], y=[1], mode="markers", name="Estimate",
+        marker=dict(color="#ffffff", size=14, line=dict(color=BLUE, width=3)),
+        hovertemplate=f"Estimate %{{x:.1f}} {unit}<extra></extra>"))
+    if actual is not None and pd.notna(actual):
+        fig.add_trace(go.Scatter(
+            x=[actual], y=[0], mode="markers+text", name="Actual first result",
+            marker=dict(color=INK, size=13, symbol="diamond", line=dict(color="#fff", width=2)),
+            text=[f"actual {actual:.1f}"], textposition="middle right",
+            textfont=dict(color=INK), hovertemplate=f"Actual %{{x:.1f}} {unit}<extra></extra>"))
+    fig.update_layout(title=title, showlegend=True)
+    fig.update_yaxes(visible=False, range=[-0.7, 2.6])
+    fig.update_xaxes(title=unit, range=[lo_x - pad, hi_x + pad], showgrid=True,
+                     gridcolor="#eef1f4")
+    fig = style_figure(fig, 260)
+    fig.update_layout(showlegend=True, margin=dict(t=86))
+    return fig
+
+
+def residual_trend(df: pd.DataFrame, half: float, unit: str, title: str) -> go.Figure:
+    """Actual minus estimate for tested batches over time, with the expected-error band."""
+    fig = go.Figure()
+    fig.add_hrect(y0=-half, y1=half, fillcolor=BAND, line_width=0, layer="below")
+    fig.add_hline(y=0, line_color=REFERENCE, line_width=1)
+    inside, outside = df[~df["outside"]], df[df["outside"]]
+    fig.add_trace(go.Scatter(
+        x=inside["start_time"], y=inside["residual"], mode="markers",
+        name="Within the expected range", marker=dict(color=BLUE, size=8, opacity=0.7),
+        customdata=inside["batch_id"],
+        hovertemplate="%{customdata}<br>%{x|%d %b %Y}<br>actual − estimate: %{y:+.1f} "
+                      f"{unit}<extra></extra>"))
+    fig.add_trace(go.Scatter(
+        x=outside["start_time"], y=outside["residual"], mode="markers",
+        name="Outside the expected range",
+        marker=dict(color=ORANGE, size=9, line=dict(color="#fff", width=1)),
+        customdata=outside["batch_id"],
+        hovertemplate="%{customdata}<br>%{x|%d %b %Y}<br>actual − estimate: %{y:+.1f} "
+                      f"{unit}<extra></extra>"))
+    fig.update_layout(title=title)
+    fig.update_yaxes(title=f"actual − estimate ({unit})")
+    fig.update_xaxes(title="batch start")
+    fig = style_figure(fig, 360)
+    fig.update_layout(showlegend=True, margin=dict(t=86))
+    return fig
+
+
+def anomaly_timeline(df: pd.DataFrame, label: str, unit: str, usual: float, lo: float,
+                     hi: float, title: str) -> go.Figure:
+    """One mixer reading over time: the usual range, normal batches and flagged batches."""
+    fig = go.Figure()
+    fig.add_hrect(y0=lo, y1=hi, fillcolor=BAND, line_width=0, layer="below")
+    fig.add_hline(y=usual, line_color=REFERENCE, line_width=1, line_dash="dash")
+    normal, flagged = df[~df["flagged"]], df[df["flagged"]]
+    fig.add_trace(go.Scatter(
+        x=normal["start_time"], y=normal["value"], mode="markers", name="Batch",
+        marker=dict(color=BLUE, size=8, opacity=0.6), customdata=normal["batch_id"],
+        hovertemplate=f"%{{customdata}}<br>%{{x|%d %b %Y %H:%M}}<br>{label}: %{{y}} {unit}"
+                      "<extra></extra>"))
+    fig.add_trace(go.Scatter(
+        x=flagged["start_time"], y=flagged["value"], mode="markers",
+        name="Flagged as unusual", marker=dict(color=ORANGE, size=10,
+                                               line=dict(color="#fff", width=1)),
+        customdata=flagged[["batch_id", "reason"]],
+        hovertemplate=f"%{{customdata[0]}}<br>%{{x|%d %b %Y %H:%M}}<br>{label}: %{{y}} {unit}"
+                      "<br>%{customdata[1]}<extra></extra>"))
+    fig.update_layout(title=title)
+    fig.update_yaxes(title=f"{label} ({unit})")
+    fig.update_xaxes(title="batch start")
+    fig = style_figure(fig, 380)
+    fig.update_layout(showlegend=True, margin=dict(t=86))
+    return fig
+
+
+def importance_bars(imp: pd.DataFrame, title: str, axis: str) -> go.Figure:
+    data = imp.iloc[::-1]
+    fig = go.Figure(go.Bar(
+        x=data["drop"], y=data["label"], orientation="h", marker_color=BLUE,
+        hovertemplate="%{y}: %{x:.3f}<extra></extra>"))
+    fig.update_layout(title=title, bargap=0.35)
+    fig.update_xaxes(title=axis, showgrid=True, gridcolor="#eef1f4", rangemode="tozero")
+    return style_figure(fig, 60 + 32 * len(data) + 60)
+
+
+def actual_vs_estimate(daily: pd.DataFrame, unit: str, title: str) -> go.Figure:
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=daily["day"], y=daily["actual"], mode="lines", name="Actual (daily average)",
+        line=dict(color=BLUE, width=2),
+        hovertemplate=f"%{{x|%d %b %Y}}<br>Actual: %{{y:.1f}} {unit}<extra></extra>"))
+    fig.add_trace(go.Scatter(
+        x=daily["day"], y=daily["predicted"], mode="lines", name="Estimate (daily average)",
+        line=dict(color=NEUTRAL, width=2, dash="dash"),
+        hovertemplate=f"%{{x|%d %b %Y}}<br>Estimate: %{{y:.1f}} {unit}<extra></extra>"))
+    fig.update_layout(title=title)
+    fig.update_yaxes(title=unit)
+    fig.update_xaxes(title="batch start (test period)")
+    return style_figure(fig, 340)
+
+
+MIXER_COLORS = {"MIX-01": SERIES[0], "MIX-02": SERIES[1], "MIX-03": SERIES[2],
+                "MIX-04": SERIES[3]}
+
+
+def residual_by_mixer(daily: pd.DataFrame, half: float, unit: str, title: str) -> go.Figure:
+    """Daily average of actual minus estimate, one line per mixer (fixed colour per mixer)."""
+    fig = go.Figure()
+    fig.add_hrect(y0=-half, y1=half, fillcolor=BAND, line_width=0, layer="below")
+    fig.add_hline(y=0, line_color=REFERENCE, line_width=1)
+    others = iter(SERIES[4:] + [NEUTRAL] * 20)
+    for m in sorted(daily["machine_id"].unique()):
+        part = daily[daily["machine_id"] == m]
+        color = MIXER_COLORS.get(m) or next(others)
+        fig.add_trace(go.Scatter(
+            x=part["day"], y=part["residual"], mode="lines", name=m,
+            line=dict(color=color, width=2), customdata=part["batches"],
+            hovertemplate=f"{m}<br>%{{x|%d %b %Y}}<br>average actual − estimate: "
+                          f"%{{y:+.1f}} {unit} (%{{customdata}} batches)<extra></extra>"))
+    fig.update_layout(title=title, legend_traceorder="normal")
+    fig.update_yaxes(title=f"actual − estimate ({unit}), daily average")
+    fig.update_xaxes(title="batch start")
+    fig = style_figure(fig, 360)
+    fig.update_layout(showlegend=True, margin=dict(t=86))
+    return fig

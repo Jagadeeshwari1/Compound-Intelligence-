@@ -6,18 +6,18 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-import pandas as pd
 import streamlit as st
 
 from compound_intelligence.core import config
 from compound_intelligence.core.kpi_definitions import ACT, NO_DATA, ON_TRACK, WATCH
-from compound_intelligence.data import reporting
 from compound_intelligence.db import repositories
 from compound_intelligence.services import operations as ops
 from compound_intelligence.services.filters import Filters
 
 from .. import charts
 from .. import components as ui
+from ..components import num_col as _num
+from ..components import table
 
 PRESETS = {"Last 7 days": 7, "Last 30 days": 30, "Last 90 days": 90, "All data": None,
            "Custom range": "custom"}
@@ -124,39 +124,6 @@ def insight_panel(items: list[ops.Insight]) -> None:
                                 unsafe_allow_html=True)
         st.caption("Every statement is calculated from the data in the current selection. "
                    "Status: ■ act now · ▲ watch · ● on track.")
-
-
-def dash(df: pd.DataFrame, columns: dict[str, str]) -> pd.DataFrame:
-    """Show blank values as a dash instead of 'None' (columns: name -> format string)."""
-    df = df.copy()
-    for col, fmt in columns.items():
-        if col in df:
-            df[col] = df[col].map(lambda v, f=fmt: f.format(v) if pd.notna(v) else "—")
-    return df
-
-
-def table(df: pd.DataFrame, config: dict, filename: str, key: str,
-          height: int | str = "auto", dashed: dict[str, str] | None = None) -> None:
-    if df.empty:
-        st.info("No rows for this selection.")
-        return
-    shown = dash(df, dashed) if dashed else df
-    if isinstance(height, int) and len(df) < 8:
-        height = "auto"     # short tables fit their rows instead of showing empty ones
-    if dashed:  # a dashed column is text now: keep its label, drop the number format
-        numeric = {k for k in dashed if pd.api.types.is_numeric_dtype(df[k]) or
-                   pd.api.types.is_datetime64_any_dtype(df[k])}
-        config = {k: st.column_config.TextColumn(
-            v.get("label") if isinstance(v, dict) else v,
-            alignment="right" if k in numeric else "left")
-            if k in dashed else v for k, v in config.items()}
-    st.dataframe(shown, hide_index=True, width="stretch", height=height, column_config=config)
-    st.download_button("Download table (CSV)", reporting.dataframe_csv(df), filename,
-                       "text/csv", key=key)
-
-
-def _num(label, fmt="%.1f", **kw):
-    return st.column_config.NumberColumn(label, format=fmt, **kw)
 
 
 def tab_plan(data, f, freq) -> None:
