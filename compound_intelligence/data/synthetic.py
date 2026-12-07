@@ -4,6 +4,16 @@ The generator first builds a fully consistent set of connected records, then inj
 documented set of controlled data-quality problems. Every injected problem is written to
 ``INJECTED_ISSUES.csv`` so the platform's detection can be checked against it.
 
+Lab results follow a simple, documented property model (``expected_properties``) plus
+process effects and noise, so the dashboards and the ML step have real relationships to
+find. Two operational problems are planted on top and described in
+``PLANTED_SCENARIOS.md``:
+
+* Scenario A: mixer MIX-02 misses its preventive maintenance; its dump temperature then
+  creeps up and hardness (and Mooney viscosity) of everything it mixes drifts high.
+* Scenario B: one released carbon black lot is off-grade; every batch that used it has low
+  tensile strength and elongation, whatever the compound or mixer.
+
 Nothing here represents actual TCM data or approved rubber specifications.
 """
 from __future__ import annotations
@@ -16,33 +26,37 @@ from pathlib import Path
 
 ILLUSTRATIVE_HEADER = "ILLUSTRATIVE SYNTHETIC DATA - not actual TCM data or approved specifications"
 
+# Reference "today" for the synthetic plant (end of the data window)
+DATA_TODAY = date(2025, 10, 15)
+DATA_START = date(2024, 12, 1)
+
 POLYMER_MATERIAL = {"NR": "RM-NR-SMR20", "SBR": "RM-SBR-1502", "EPDM": "RM-EPDM-4551",
                     "NBR": "RM-NBR-3345", "CR": "RM-CR-W", "BR": "RM-BR-1220"}
 
 MATERIALS = [
-    # code, name, category, typical lot kg (min, max)
-    ("RM-NR-SMR20", "Natural rubber SMR 20", "Polymer", (5000, 20000)),
-    ("RM-SBR-1502", "SBR 1502", "Polymer", (5000, 20000)),
-    ("RM-EPDM-4551", "EPDM 4551", "Polymer", (4000, 15000)),
-    ("RM-NBR-3345", "NBR 33/45", "Polymer", (4000, 15000)),
-    ("RM-CR-W", "Polychloroprene W", "Polymer", (3000, 10000)),
-    ("RM-BR-1220", "Polybutadiene 1220", "Polymer", (3000, 12000)),
-    ("RM-CB-N330", "Carbon black N330", "Carbon Black", (5000, 20000)),
-    ("RM-CB-N550", "Carbon black N550", "Carbon Black", (5000, 20000)),
-    ("RM-CB-N774", "Carbon black N774", "Carbon Black", (5000, 20000)),
-    ("RM-FL-CACO3", "Calcium carbonate", "Filler", (4000, 15000)),
-    ("RM-FL-CLAY", "Hard clay", "Filler", (4000, 15000)),
-    ("RM-FL-SILICA", "Precipitated silica", "Filler", (3000, 10000)),
-    ("RM-OIL-PARA", "Paraffinic oil", "Plasticizer", (4000, 15000)),
-    ("RM-OIL-NAPH", "Naphthenic oil", "Plasticizer", (4000, 15000)),
-    ("RM-ZNO", "Zinc oxide", "Activator", (500, 3000)),
-    ("RM-STEARIC", "Stearic acid", "Activator", (300, 2000)),
-    ("RM-SULFUR", "Sulfur", "Curative", (300, 2000)),
-    ("RM-ACC-CBS", "Accelerator CBS", "Accelerator", (100, 1000)),
-    ("RM-ACC-TMTD", "Accelerator TMTD", "Accelerator", (100, 800)),
-    ("RM-AO-6PPD", "Antioxidant 6PPD", "Antioxidant", (100, 1000)),
-    ("RM-AO-TMQ", "Antioxidant TMQ", "Antioxidant", (100, 1000)),
-    ("RM-PA-WAX", "Processing wax", "Processing Aid", (100, 1000)),
+    # code, name, category, typical lot kg (min, max), lead time days, shelf life days
+    ("RM-NR-SMR20", "Natural rubber SMR 20", "Polymer", (5000, 20000), 45, 730),
+    ("RM-SBR-1502", "SBR 1502", "Polymer", (5000, 20000), 30, 730),
+    ("RM-EPDM-4551", "EPDM 4551", "Polymer", (4000, 15000), 35, 730),
+    ("RM-NBR-3345", "NBR 33/45", "Polymer", (4000, 15000), 35, 540),
+    ("RM-CR-W", "Polychloroprene W", "Polymer", (3000, 10000), 40, 365),
+    ("RM-BR-1220", "Polybutadiene 1220", "Polymer", (3000, 12000), 30, 730),
+    ("RM-CB-N330", "Carbon black N330", "Carbon Black", (5000, 20000), 21, 1095),
+    ("RM-CB-N550", "Carbon black N550", "Carbon Black", (5000, 20000), 21, 1095),
+    ("RM-CB-N774", "Carbon black N774", "Carbon Black", (5000, 20000), 21, 1095),
+    ("RM-FL-CACO3", "Calcium carbonate", "Filler", (4000, 15000), 14, 1095),
+    ("RM-FL-CLAY", "Hard clay", "Filler", (4000, 15000), 14, 1095),
+    ("RM-FL-SILICA", "Precipitated silica", "Filler", (3000, 10000), 28, 730),
+    ("RM-OIL-PARA", "Paraffinic oil", "Plasticizer", (4000, 15000), 14, 730),
+    ("RM-OIL-NAPH", "Naphthenic oil", "Plasticizer", (4000, 15000), 14, 730),
+    ("RM-ZNO", "Zinc oxide", "Activator", (500, 3000), 21, 1095),
+    ("RM-STEARIC", "Stearic acid", "Activator", (300, 2000), 21, 730),
+    ("RM-SULFUR", "Sulfur", "Curative", (300, 2000), 21, 1095),
+    ("RM-ACC-CBS", "Accelerator CBS", "Accelerator", (100, 1000), 28, 540),
+    ("RM-ACC-TMTD", "Accelerator TMTD", "Accelerator", (100, 800), 28, 540),
+    ("RM-AO-6PPD", "Antioxidant 6PPD", "Antioxidant", (100, 1000), 28, 540),
+    ("RM-AO-TMQ", "Antioxidant TMQ", "Antioxidant", (100, 1000), 28, 540),
+    ("RM-PA-WAX", "Processing wax", "Processing Aid", (100, 1000), 14, 730),
 ]
 MATERIAL_INFO = {m[0]: m for m in MATERIALS}
 
@@ -68,6 +82,105 @@ TEST_INSTRUMENT = {"Hardness": "DUR", "Tensile Strength": "TEN", "Elongation at 
                    "Mooney Viscosity": "MOO", "Specific Gravity": "DEN", "Cure Time t90": "RHE"}
 TEST_UNIT = {"Hardness": "Shore A", "Tensile Strength": "MPa", "Elongation at Break": "%",
              "Mooney Viscosity": "MU", "Specific Gravity": "", "Cure Time t90": "min"}
+SPEC_UNIT = {"Hardness": "Shore A", "Tensile Strength": "MPa", "Elongation at Break": "%",
+             "Mooney Viscosity": "MU", "Specific Gravity": "", "Cure Time t90": "min"}
+TEST_TYPES = tuple(TEST_UNIT)
+
+APPLICATIONS = ("Seals", "Hoses", "Belts", "Mounts", "Profiles")
+CUSTOMER_FIRST = ("Northfield", "Lakeside", "Ridgeway", "Harbor", "Summit", "Prairie",
+                  "Granite", "Riverbend", "Oakmont", "Westbrook", "Cedar", "Pioneer",
+                  "Bluewater", "Ironwood", "Maple")
+CUSTOMER_SECOND = ("Seals", "Hose Co.", "Mounts", "Industrial", "Automotive Parts")
+REGIONS = ("North", "South", "East", "West", "Export")
+SEGMENTS = ("Automotive", "Industrial", "Construction", "Consumer")
+
+# ---------------------------------------------------------------- planted scenarios
+SCENARIO_A_MIXER = "MIX-02"
+SCENARIO_A_LAST_PM = date(2025, 6, 9)        # last preventive maintenance actually done
+SCENARIO_A_PM_INTERVAL = 45                   # days, so the next PM was due 2025-07-24
+SCENARIO_A_DUE = SCENARIO_A_LAST_PM + timedelta(days=SCENARIO_A_PM_INTERVAL)
+SCENARIO_A_DRIFT_C_PER_WEEK = 2.0             # dump temperature creep after the due date
+SCENARIO_A_DRIFT_CAP_C = 14.0
+SCENARIO_A_HARDNESS_PER_C = 0.5               # Shore A per °C of drift (over-mixing/scorch)
+SCENARIO_A_MOONEY_PER_C = 0.6
+SCENARIO_B_WINDOW = (date(2025, 7, 1), date(2025, 10, 15))
+SCENARIO_B_TENSILE_DROP = 5.5                 # MPa
+SCENARIO_B_ELONGATION_DROP = 70.0             # %
+
+# ---------------------------------------------------------------- property model
+# ILLUSTRATIVE coefficients chosen to give plausible magnitudes, not real compound science.
+POLYMER_EFFECT = {
+    #       hardness, tensile, mooney, specific gravity
+    "NR":   (0.0, 6.0, 0.0, 0.00),
+    "SBR":  (2.0, 2.0, 5.0, 0.01),
+    "EPDM": (1.0, 0.0, 8.0, -0.07),
+    "NBR":  (3.0, 3.0, 10.0, 0.07),
+    "CR":   (4.0, 4.0, 6.0, 0.30),
+    "BR":   (-2.0, -1.0, -3.0, -0.02),
+}
+
+
+def expected_properties(recipe: dict, polymer: str) -> dict[str, float]:
+    """Expected first-test results for a recipe (phr values) before process effects and noise.
+
+    hardness  = 45 + polymer + 0.32·black + 0.10·filler − 0.40·oil + 1.5·(sulfur − 1.8)
+    tensile   = 11 + polymer + 0.10·black + 0.02·filler − 0.10·oil
+    elongation= 620 − 3.0·black − 1.2·filler + 4.0·oil
+    mooney    = 38 + polymer + 0.45·black + 0.12·filler − 0.65·oil
+    sp. grav. = 0.93 + polymer + 0.0045·black + 0.006·filler − 0.001·oil
+    t90 (min) = 13 − 2.2·accelerator − 1.3·sulfur + 0.02·black
+    """
+    cb, fil, oil = recipe["carbon_black_phr"], recipe["filler_phr"], recipe["plasticizer_oil_phr"]
+    sul, acc = recipe["sulfur_phr"], recipe["accelerator_phr"]
+    ph, pt, pm, psg = POLYMER_EFFECT[polymer]
+    return {
+        "Hardness": 45 + ph + 0.32 * cb + 0.10 * fil - 0.40 * oil + 1.5 * (sul - 1.8),
+        "Tensile Strength": 11 + pt + 0.10 * cb + 0.02 * fil - 0.10 * oil,
+        "Elongation at Break": 620 - 3.0 * cb - 1.2 * fil + 4.0 * oil,
+        "Mooney Viscosity": 38 + pm + 0.45 * cb + 0.12 * fil - 0.65 * oil,
+        "Specific Gravity": 0.93 + psg + 0.0045 * cb + 0.006 * fil - 0.001 * oil,
+        "Cure Time t90": 13 - 2.2 * acc - 1.3 * sul + 0.02 * cb,
+    }
+
+
+def spec_window(test: str, expected: float) -> tuple[float | None, float | None, float | None]:
+    """Illustrative (lower, target, upper) limits around a compound's expected value."""
+    if test == "Hardness":
+        t = round(expected)
+        return t - 5, t, t + 5
+    if test == "Tensile Strength":
+        return round(expected - 3.5, 1), None, None
+    if test == "Elongation at Break":
+        return round(expected - 100, -1), None, None
+    if test == "Mooney Viscosity":
+        t = round(expected)
+        return t - 15, t, t + 15
+    if test == "Specific Gravity":
+        t = round(expected, 2)
+        return round(t - 0.04, 2), t, round(t + 0.04, 2)
+    t = round(expected, 1)
+    return round(t - 2.5, 1), t, round(t + 2.5, 1)
+
+
+PHR_FIELDS = ("polymer_phr", "carbon_black_phr", "filler_phr", "plasticizer_oil_phr",
+              "zinc_oxide_phr", "stearic_acid_phr", "sulfur_phr", "accelerator_phr",
+              "antioxidant_phr")
+
+# Demo users for the interface (fictional people); role names match app_users.role
+DEMO_USERS = [
+    ("U-001", "Morgan Lee", "Management"),
+    ("U-002", "Sam Patel", "Operations"),
+    ("U-003", "Jordan Kim", "Production"),
+    ("U-004", "Alex Rivera", "Production"),
+    ("U-005", "Taylor Brooks", "Inventory"),
+    ("U-006", "Casey Nguyen", "Laboratory"),
+    ("U-007", "Priya Nair", "Quality"),
+    ("U-008", "Dan Ortiz", "Maintenance"),
+    ("U-009", "Robin Chen", "Maintenance"),
+    ("U-010", "Elena Rossi", "R&D"),
+    ("U-011", "Chris Walker", "Data Analyst"),
+    ("U-012", "Jamie Fox", "Laboratory"),
+]
 
 
 def _d(x: date) -> str:
@@ -90,6 +203,7 @@ def _num(v: float, nd: int = 2) -> str:
 class SyntheticData:
     tables: dict[str, list[dict]] = field(default_factory=dict)
     injected: list[dict] = field(default_factory=list)
+    scenarios: dict[str, dict] = field(default_factory=dict)
 
 
 class Generator:
@@ -114,91 +228,258 @@ class Generator:
 
     # ------------------------------------------------------------------ build
     def build(self) -> SyntheticData:
+        compounds, formulations = self._compounds_and_formulations()
+        equipment = self._equipment()
+        events = self._maintenance_events(equipment)
+        lots, lots_by_mat = self._lots()
+        orders, producing, counts = self._orders(compounds)
+        batches = self._batches(producing, counts, formulations, equipment)
+        cons = self._consumption(batches, lots, lots_by_mat)
+        bad_lot, bad_batches = self._scenario_b_lot(cons)
+        self.bad_lot, self.bad_batches = bad_lot, bad_batches
+        specs = self._spec_limits(compounds)
+        lab = self._lab_tests(batches, equipment, specs, bad_batches)
+        self._statuses_from_results(batches, lab, specs)
+
+        self.data.tables = {
+            "compounds": self._compound_rows(compounds),
+            "customers": self._customers(),
+            "materials": self._materials(),
+            "equipment": equipment,
+            "formulations": formulations,
+            "spec_limits": specs,
+            "production_orders": orders,
+            "inventory_lots": lots,
+            "maintenance_events": events,
+            "production_batches": batches,
+            "lab_tests": lab,
+            "material_consumption": cons,
+        }
+        self._record_scenarios(batches, lab, bad_lot, bad_batches, specs)
+        self._inject()
+        self._inject_new_datasets()
+        return self.data
+
+    # ------------------------------------------------------------------ masters
+    def _compounds_and_formulations(self):
         r = self.r
-        # Formulations: 20 compounds x 5 versions = 100
         polymers = ["NR", "SBR", "EPDM", "NBR", "CR", "BR"]
         compounds = []
         for i in range(20):
-            compounds.append({"compound_code": f"CMP-{101 + i}", "polymer": polymers[i % 6],
-                              "hardness": r.choice([45, 50, 55, 60, 65, 70, 75, 80]),
-                              "black": r.choice(["RM-CB-N330", "RM-CB-N550", "RM-CB-N774"]),
-                              "filler": r.choice(["RM-FL-CACO3", "RM-FL-CLAY", "RM-FL-SILICA"]),
-                              "oil": r.choice(["RM-OIL-PARA", "RM-OIL-NAPH"])})
+            base = {"carbon_black_phr": r.uniform(25, 70), "filler_phr": r.uniform(0, 45),
+                    "plasticizer_oil_phr": r.uniform(5, 28), "sulfur_phr": r.uniform(1.3, 2.4),
+                    "accelerator_phr": r.uniform(0.9, 1.9)}
+            poly = polymers[i % 6]
+            compounds.append({
+                "compound_code": f"CMP-{101 + i}", "polymer": poly, "base": base,
+                "expected": expected_properties(base, poly),
+                "application": r.choice(APPLICATIONS),
+                "black": r.choice(["RM-CB-N330", "RM-CB-N550", "RM-CB-N774"]),
+                "filler": r.choice(["RM-FL-CACO3", "RM-FL-CLAY", "RM-FL-SILICA"]),
+                "oil": r.choice(["RM-OIL-PARA", "RM-OIL-NAPH"]),
+            })
         formulations = []
         for c in compounds:
             eff = date(2023, 1, 1) + timedelta(days=r.randint(0, 120))
+            c["first_effective"] = eff
             draft_last = r.random() < 0.3
+            b = c["base"]
             for v in range(1, 6):
-                cb = r.uniform(20, 80)
-                fil = r.uniform(0, 60)
-                oil = r.uniform(5, 35)
+                # each version is a small adjustment of the compound's base recipe
+                recipe = {
+                    "polymer_phr": 100.0,
+                    "carbon_black_phr": max(0.0, b["carbon_black_phr"] + r.uniform(-3, 3)),
+                    "filler_phr": max(0.0, b["filler_phr"] + r.uniform(-3, 3)),
+                    "plasticizer_oil_phr": max(0.0, b["plasticizer_oil_phr"] + r.uniform(-2, 2)),
+                    "zinc_oxide_phr": r.uniform(3, 5),
+                    "stearic_acid_phr": r.uniform(1, 2),
+                    "sulfur_phr": max(0.5, b["sulfur_phr"] + r.uniform(-0.15, 0.15)),
+                    "accelerator_phr": max(0.3, b["accelerator_phr"] + r.uniform(-0.15, 0.15)),
+                    "antioxidant_phr": r.uniform(1, 2.5),
+                }
                 status = "Superseded"
                 if v == 5:
                     status = "Draft" if draft_last else "Approved"
                 elif v == 4:
                     status = "Approved" if draft_last else "Superseded"
+                expected = expected_properties(recipe, c["polymer"])
                 formulations.append({
                     "formulation_id": f"F-{c['compound_code'].replace('-', '')}-V{v:02d}",
                     "compound_code": c["compound_code"], "version": str(v),
                     "formulation_status": status, "effective_date": _d(eff),
                     "polymer_type": c["polymer"], "polymer_phr": "100",
-                    "carbon_black_phr": _num(cb, 1), "filler_phr": _num(fil, 1),
-                    "plasticizer_oil_phr": _num(oil, 1),
-                    "zinc_oxide_phr": _num(r.uniform(3, 5), 1),
-                    "stearic_acid_phr": _num(r.uniform(1, 2), 1),
-                    "sulfur_phr": _num(r.uniform(1.2, 2.5), 2),
-                    "accelerator_phr": _num(r.uniform(0.8, 2.0), 2),
-                    "antioxidant_phr": _num(r.uniform(1, 2.5), 1),
-                    "target_hardness_shore_a": str(c["hardness"] + r.choice([-2, 0, 0, 2])),
+                    "carbon_black_phr": _num(recipe["carbon_black_phr"], 1),
+                    "filler_phr": _num(recipe["filler_phr"], 1),
+                    "plasticizer_oil_phr": _num(recipe["plasticizer_oil_phr"], 1),
+                    "zinc_oxide_phr": _num(recipe["zinc_oxide_phr"], 1),
+                    "stearic_acid_phr": _num(recipe["stearic_acid_phr"], 1),
+                    "sulfur_phr": _num(recipe["sulfur_phr"], 2),
+                    "accelerator_phr": _num(recipe["accelerator_phr"], 2),
+                    "antioxidant_phr": _num(recipe["antioxidant_phr"], 1),
+                    "target_hardness_shore_a": str(round(expected["Hardness"])),
                     "target_cure_temp_c": str(r.choice([150, 160, 170, 180])),
-                    "_eff": eff, "_compound": c,
+                    "_eff": eff, "_compound": c, "_recipe": recipe, "_expected": expected,
                 })
                 eff = eff + timedelta(days=r.randint(110, 170))
         self.compounds = compounds
+        return compounds, formulations
 
-        # Equipment: 100 assets
+    def _compound_rows(self, compounds):
+        rows = []
+        for c in compounds:
+            hard = int(round(c["expected"]["Hardness"] / 5) * 5)
+            noun = {"Seals": "seal", "Hoses": "hose", "Belts": "belt", "Mounts": "mount",
+                    "Profiles": "profile"}[c["application"]]
+            rows.append({"compound_code": c["compound_code"],
+                         "compound_name": f"{c['polymer']} {noun} compound, {hard} Shore A",
+                         "polymer_family": c["polymer"], "application": c["application"],
+                         "compound_status": "Active"})
+        return rows
+
+    def _customers(self):
+        r = self.r
+        names, rows = set(), []
+        for n in range(1, 46):
+            while True:
+                name = f"{r.choice(CUSTOMER_FIRST)} {r.choice(CUSTOMER_SECOND)}"
+                if name not in names:
+                    names.add(name)
+                    break
+            rows.append({"customer_code": f"CUST-{n:03d}", "customer_name": name,
+                         "region": r.choices(REGIONS, [25, 20, 25, 20, 10])[0],
+                         "segment": r.choices(SEGMENTS, [45, 35, 15, 5])[0]})
+        return rows
+
+    def _materials(self):
+        rows = []
+        for code, name, cat, (lo, hi), lead, shelf in MATERIALS:
+            rows.append({"material_code": code, "material_name": name, "material_category": cat,
+                         "reorder_point_kg": _num(round((lo + hi) / 2 * 0.6 / 50) * 50, 0),
+                         "lead_time_days": str(lead), "shelf_life_days": str(shelf)})
+        return rows
+
+    # ------------------------------------------------------------------ equipment
+    def _equipment(self):
+        r = self.r
         equipment = []
-        today = date(2025, 11, 15)
         for prefix, mtype, area, count, makers, cap in EQUIPMENT_PLAN:
             for n in range(1, count + 1):
                 inst = date(r.randint(2008, 2022), r.randint(1, 12), r.randint(1, 28))
-                last = today - timedelta(days=r.randint(5, 150))
-                interval = 30 if area == "Laboratory" else r.choice([60, 90, 120])
                 status = r.choices(["Active", "Under Maintenance", "Retired"], [90, 7, 3])[0]
                 equipment.append({
                     "machine_id": f"{prefix}-{n:02d}", "machine_name": f"{mtype} {n}",
                     "machine_type": mtype, "area": area, "manufacturer": r.choice(makers),
                     "install_date": _d(inst), "equipment_status": status,
-                    "last_maintenance_date": _d(last),
-                    "next_maintenance_due": _d(last + timedelta(days=interval)),
-                    "last_maintenance_type": "Calibration" if area == "Laboratory" else
-                    r.choice(["Preventive", "Preventive", "Corrective", "Inspection"]),
-                    "downtime_hours_ytd": _num(r.uniform(0, 120), 1),
                     "rated_capacity_kg": str(r.randint(*cap)) if cap[1] else "",
+                    "_interval": 30 if area == "Laboratory" else r.choice([60, 90, 120]),
+                    "_mean_temp": r.uniform(130, 140),
                 })
-        mixers = [e for e in equipment if e["machine_type"] == "Internal Mixer"
-                  and e["equipment_status"] != "Retired"]
-        if len(mixers) < 6:
-            mixers = [e for e in equipment if e["machine_type"] == "Internal Mixer"]
-            for m in mixers:
-                m["equipment_status"] = "Active"
-        instruments = {p: [e for e in equipment if e["machine_id"].startswith(p)]
-                       for p in TEST_INSTRUMENT.values()}
+        for e in equipment:
+            if e["machine_type"] == "Internal Mixer":
+                e["equipment_status"] = "Active"   # every mixer is in use in the window
+            if e["machine_id"] == SCENARIO_A_MIXER:
+                e["_interval"] = SCENARIO_A_PM_INTERVAL
+        self.mixers = [e for e in equipment if e["machine_type"] == "Internal Mixer"]
+        self.instruments = {p: [e for e in equipment if e["machine_id"].startswith(p)]
+                            for p in TEST_INSTRUMENT.values()}
+        return equipment
 
-        # Inventory lots: 500, received Sep 2024 - Oct 2025
+    def _maintenance_events(self, equipment):
+        """Planned work at each asset's interval, random repairs, and Scenario A."""
+        r = self.r
+        events = []
+
+        def add(machine, etype, start, hours, down, category="", desc=""):
+            events.append({"machine_id": machine["machine_id"], "event_type": etype,
+                           "_start": start, "_end": start + timedelta(hours=hours),
+                           "downtime_hours": _num(down, 1), "failure_category": category,
+                           "technician_id": f"TECH-{r.randint(13, 24):02d}", "description": desc})
+
+        for e in equipment:
+            retired_from = DATA_START + timedelta(days=r.randint(60, 200)) \
+                if e["equipment_status"] == "Retired" else None
+            lab = e["area"] == "Laboratory"
+            etype = "Calibration" if lab else ("Inspection" if e["area"] in ("Warehouse",
+                                                                             "Utilities")
+                                               else "Preventive")
+            interval = e["_interval"] if e["area"] in ("Mixing", "Finishing", "Laboratory") \
+                else 180
+            day = DATA_START + timedelta(days=r.randint(0, interval - 1))
+            while day <= DATA_TODAY:
+                if retired_from and day > retired_from:
+                    break
+                if e["machine_id"] == SCENARIO_A_MIXER and day > SCENARIO_A_LAST_PM:
+                    break
+                if e["machine_id"] == SCENARIO_A_MIXER and \
+                        SCENARIO_A_LAST_PM - timedelta(days=interval) < day:
+                    day = SCENARIO_A_LAST_PM   # the last PM really done on MIX-02
+                start = datetime.combine(day, datetime.min.time()) + timedelta(
+                    hours=r.choice([6, 7, 8, 14]))
+                hours = r.uniform(0.5, 1.5) if lab else r.uniform(2, 6)
+                add(e, etype, start, hours, hours, desc="Planned " + etype.lower())
+                day = day + timedelta(days=interval + r.randint(-3, 3))
+            if e["area"] in ("Mixing", "Finishing") and e["machine_id"] != SCENARIO_A_MIXER:
+                for _ in range(r.choices([0, 1, 2], [55, 35, 10])[0]):
+                    day = DATA_START + timedelta(days=r.randint(0, (DATA_TODAY - DATA_START).days))
+                    start = datetime.combine(day, datetime.min.time()) + timedelta(
+                        hours=r.randint(0, 23))
+                    hours = r.uniform(1, 12)
+                    etype2 = r.choice(["Corrective", "Breakdown"])
+                    cat = r.choice(["Mechanical", "Electrical", "Hydraulic", "Sensor", "Other"])
+                    add(e, etype2, start, hours, hours * r.uniform(0.7, 1.0), cat,
+                        f"{cat} fault repaired")
+        mix02 = next(e for e in equipment if e["machine_id"] == SCENARIO_A_MIXER)
+        for day, hours, desc in (
+                (date(2025, 9, 8), 1.5, "Dump temperature reading high; thermocouple cleaned"),
+                (date(2025, 9, 22), 2.0, "Temperature control unstable; cooling water flow "
+                                         "adjusted"),
+                (date(2025, 10, 6), 3.5, "Rotor cooling fault; temporary repair, full service "
+                                         "still outstanding")):
+            add(mix02, "Breakdown", datetime.combine(day, datetime.min.time()) +
+                timedelta(hours=10), hours, hours, "Temperature Control", desc)
+
+        events.sort(key=lambda ev: ev["_start"])
+        for n, ev in enumerate(events, 1):
+            ev["event_id"] = f"ME-{n:06d}"
+            ev["start_time"], ev["end_time"] = _dt(ev["_start"]), _dt(ev["_end"])
+
+        # the equipment register's maintenance summary is derived from the events
+        by_machine: dict[str, list[dict]] = {}
+        for ev in events:
+            by_machine.setdefault(ev["machine_id"], []).append(ev)
+        for e in equipment:
+            evs = by_machine.get(e["machine_id"], [])
+            planned = [ev for ev in evs if ev["event_type"] in ("Preventive", "Calibration",
+                                                                 "Inspection")]
+            last = evs[-1] if evs else None
+            e["last_maintenance_date"] = _d(last["_end"].date()) if last else ""
+            e["last_maintenance_type"] = ("Corrective" if last and last["event_type"] in (
+                "Corrective", "Breakdown") else last["event_type"]) if last else ""
+            nxt = (planned[-1]["_start"].date() + timedelta(days=e["_interval"])) if planned \
+                else DATA_TODAY + timedelta(days=30)
+            e["next_maintenance_due"] = _d(nxt)
+            e["downtime_hours_ytd"] = _num(sum(float(ev["downtime_hours"]) for ev in evs
+                                               if ev["_start"].year == 2025), 1)
+            if e["machine_id"] == SCENARIO_A_MIXER:
+                e["next_maintenance_due"] = _d(SCENARIO_A_DUE)
+        return events
+
+    # ------------------------------------------------------------------ inventory
+    def _lots(self):
+        r = self.r
         lots = []
         weights = {m[0]: (6 if m[2] in ("Polymer", "Carbon Black", "Filler", "Plasticizer")
                           else 2) for m in MATERIALS}
         codes = list(weights)
         for n in range(1, 501):
             code = r.choices(codes, [weights[c] for c in codes])[0]
-            _, name, cat, (lo, hi) = MATERIAL_INFO[code]
+            _, name, cat, (lo, hi), _, shelf = MATERIAL_INFO[code]
             rec = date(2024, 9, 1) + timedelta(days=r.randint(0, 420))
             qty = round(r.uniform(lo, hi) / 25) * 25
             lots.append({
                 "lot_id": f"LOT-{rec:%y}-{n:05d}", "material_code": code, "material_name": name,
                 "material_category": cat, "supplier_code": f"SUP-{r.randint(1, 18):03d}",
-                "received_date": _d(rec), "expiry_date": _d(rec + timedelta(days=r.choice([365, 540, 730]))),
+                "received_date": _d(rec), "expiry_date": _d(rec + timedelta(days=shelf)),
                 "_qty": float(qty), "_rec": rec, "_used": 0.0,
                 "quantity_unit": "kg", "storage_location": f"WH-{r.choice('ABC')}{r.randint(1, 20):02d}",
                 "qc_status": r.choices(["Released", "Quarantine", "Rejected"], [92, 5, 3])[0],
@@ -208,18 +489,22 @@ class Generator:
             lots_by_mat.setdefault(lot["material_code"], []).append(lot)
         for code, info in MATERIAL_INFO.items():  # guarantee at least one lot per material
             if code not in lots_by_mat:
-                lot = r.choice([l for l in lots if weights[l["material_code"]] == 6 and
-                                len(lots_by_mat[l["material_code"]]) > 3])
+                lot = r.choice([lt for lt in lots if weights[lt["material_code"]] == 6 and
+                                len(lots_by_mat[lt["material_code"]]) > 3])
                 lots_by_mat[lot["material_code"]].remove(lot)
                 lot.update(material_code=code, material_name=info[1], material_category=info[2])
                 lot["_rec"] = date(2024, 9, 2)
                 lot["received_date"] = _d(lot["_rec"])
+                lot["expiry_date"] = _d(lot["_rec"] + timedelta(days=info[5]))
                 lots_by_mat[code] = [lot]
+        return lots, lots_by_mat
 
-        # Production orders: 300 (Dec 2024 - Oct 2025)
+    # ------------------------------------------------------------------ orders and batches
+    def _orders(self, compounds):
+        r = self.r
         orders = []
         for n in range(1, 301):
-            od = date(2024, 12, 1) + timedelta(days=r.randint(0, 320))
+            od = DATA_START + timedelta(days=r.randint(0, 320))
             comp = r.choice(compounds)
             orders.append({
                 "order_id": f"PO-2025-{n:04d}", "customer_code": f"CUST-{r.randint(1, 45):03d}",
@@ -239,11 +524,14 @@ class Generator:
         counts = [1] * 280
         for _ in range(1000 - 280):
             counts[r.randrange(280)] += 1
+        self._orders_list = orders
+        return orders, producing, counts
 
-        # Production batches: 1000
+    def _batches(self, producing, counts, formulations, equipment):
+        r = self.r
         batches = []
         bn = 0
-        for o, k in zip(producing, counts):
+        for o, k in zip(producing, counts, strict=True):
             comp = o["_comp"]
             start = datetime.combine(o["_od"], datetime.min.time()) + timedelta(
                 days=r.randint(1, 10), hours=6)
@@ -258,11 +546,20 @@ class Generator:
                         key=lambda f: int(f["version"]))
                 if not cands:  # ensure consistency: batch must use an effective version
                     start = datetime.combine(form["_eff"], datetime.min.time()) + timedelta(hours=8)
-                mixer = r.choice(mixers)
+                mixer = r.choice(self.mixers)
                 cap = float(mixer["rated_capacity_kg"])
                 weight = round(cap * r.uniform(0.6, 0.95), 1)
-                mix_time = round(r.uniform(3.0, 9.0), 1)
-                temp = round(r.gauss(135, 10), 1)
+                mix_time = r.uniform(3.0, 9.0)
+                temp = r.gauss(mixer["_mean_temp"], 4)
+                energy_factor = r.uniform(0.18, 0.32)
+                drift = 0.0
+                if mixer["machine_id"] == SCENARIO_A_MIXER and start.date() > SCENARIO_A_DUE:
+                    weeks = (start.date() - SCENARIO_A_DUE).days / 7
+                    drift = min(SCENARIO_A_DRIFT_C_PER_WEEK * weeks, SCENARIO_A_DRIFT_CAP_C)
+                    temp += drift
+                    mix_time += 0.12 * weeks
+                    energy_factor *= 1 + 0.02 * weeks
+                temp, mix_time = round(temp, 1), round(mix_time, 1)
                 batches.append({
                     "batch_id": f"B-2025-{bn:05d}", "order_id": o["order_id"],
                     "compound_code": comp["compound_code"],
@@ -276,10 +573,11 @@ class Generator:
                     "mix_time_min": _num(mix_time, 1),
                     "rotor_speed_rpm": str(r.randint(30, 60)),
                     "ram_pressure_bar": _num(r.uniform(4, 8), 1),
-                    "energy_kwh": _num(weight * r.uniform(0.18, 0.32), 1),
+                    "energy_kwh": _num(weight * energy_factor, 1),
                     "batch_status": r.choices(["Completed", "On Hold", "Rework", "Scrapped"],
-                                              [92, 3, 4, 1])[0],
+                                              [96, 2, 1.5, 0.5])[0],
                     "_start": start, "_form": form, "_temp": temp, "_weight": weight,
+                    "_mixer": mixer, "_drift": drift,
                 })
         last_batch_by_order = {}
         for b in batches:
@@ -287,68 +585,32 @@ class Generator:
         for o in producing:
             last = last_batch_by_order[o["order_id"]]
             o["order_status"] = "In Progress" if last > datetime(2025, 10, 15) else "Completed"
+        return batches
 
-        # Laboratory tests: 2000 (800 batches x 2, 100 x 3, 100 x 1)
-        lab = []
-        plan = [2] * 800 + [3] * 100 + [1] * 100
-        r.shuffle(plan)
-        others = ["Tensile Strength", "Elongation at Break", "Mooney Viscosity",
-                  "Specific Gravity", "Cure Time t90"]
-        tn = 0
-        for b, k in zip(batches, plan):
-            types = ["Hardness"] + r.sample(others, k - 1)
-            form = b["_form"]
-            target = float(form["target_hardness_shore_a"])
-            for t in types:
-                tn += 1
-                tdate = b["_start"] + timedelta(hours=r.randint(4, 48))
-                if t == "Hardness":
-                    v = target + (b["_temp"] - 135) * 0.05 + r.gauss(0, 1.5)
-                elif t == "Tensile Strength":
-                    v = r.gauss(17, 3)
-                elif t == "Elongation at Break":
-                    v = r.gauss(420, 60)
-                elif t == "Mooney Viscosity":
-                    v = r.gauss(60, 10)
-                elif t == "Specific Gravity":
-                    v = 1.05 + float(form["carbon_black_phr"]) * 0.003 + r.gauss(0, 0.01)
-                else:
-                    v = r.gauss(8, 2)
-                nd = 3 if t == "Specific Gravity" else 1
-                lab.append({
-                    "test_id": f"LT-{tn:06d}", "batch_id": b["batch_id"], "test_type": t,
-                    "test_date": _dt(tdate), "result_value": _num(v, nd),
-                    "result_unit": TEST_UNIT[t],
-                    "instrument_id": r.choice(instruments[TEST_INSTRUMENT[t]])["machine_id"],
-                    "technician_id": f"TECH-{r.randint(1, 12):02d}", "_batch": b,
-                })
-
-        # Material consumption: lot-tracked materials (polymer, black/filler, oil) ≈ 3,000
+    def _consumption(self, batches, lots, lots_by_mat):
+        r = self.r
         cons = []
         cn = 0
         for b in batches:
             form = b["_form"]
             comp = form["_compound"]
-            total_phr = sum(float(form[k]) for k in (
-                "polymer_phr", "carbon_black_phr", "filler_phr", "plasticizer_oil_phr",
-                "zinc_oxide_phr", "stearic_acid_phr", "sulfur_phr", "accelerator_phr",
-                "antioxidant_phr"))
+            total_phr = sum(float(form[k]) for k in PHR_FIELDS)
             parts = [(POLYMER_MATERIAL[comp["polymer"]], float(form["polymer_phr"])),
                      (comp["black"] if float(form["carbon_black_phr"]) >= float(form["filler_phr"])
                       else comp["filler"],
                       max(float(form["carbon_black_phr"]), float(form["filler_phr"]))),
                      (comp["oil"], float(form["plasticizer_oil_phr"]))]
             for code, phr in parts:
-                avail = [l for l in lots_by_mat.get(code, []) if l["_rec"] <= b["_start"].date()
-                         and l["qc_status"] == "Released"]
+                avail = [lt for lt in lots_by_mat.get(code, []) if lt["_rec"] <= b["_start"].date()
+                         and lt["qc_status"] == "Released"]
                 if not avail:
-                    avail = sorted(lots_by_mat.get(code, []), key=lambda l: l["_rec"])[:1]
+                    avail = sorted(lots_by_mat.get(code, []), key=lambda lt: lt["_rec"])[:1]
                     if avail and avail[0]["_rec"] > b["_start"].date():
                         avail[0]["_rec"] = b["_start"].date() - timedelta(days=20)
                         avail[0]["received_date"] = _d(avail[0]["_rec"])
                         avail[0]["expiry_date"] = _d(avail[0]["_rec"] + timedelta(days=730))
                         avail[0]["qc_status"] = "Released"
-                lot = max(avail, key=lambda l: l["_rec"]) if r.random() < 0.7 else r.choice(avail)
+                lot = max(avail, key=lambda lt: lt["_rec"]) if r.random() < 0.7 else r.choice(avail)
                 qty = round(b["_weight"] * phr / total_phr, 2)
                 lot["_used"] += qty
                 cn += 1
@@ -357,19 +619,173 @@ class Generator:
                     "lot_id": lot["lot_id"], "material_code": code,
                     "quantity_used": _num(qty, 2), "quantity_unit": "kg",
                     "recorded_at": _dt(b["_start"] + timedelta(minutes=r.randint(0, 10))),
-                    "_lot": lot,
+                    "_lot": lot, "_batch": b,
                 })
         for lot in lots:
             lot["_qty"] = max(lot["_qty"], lot["_used"] * 1.1)
             lot["quantity_received"] = _num(lot["_qty"], 0)
             lot["quantity_on_hand"] = _num(max(lot["_qty"] - lot["_used"], 0), 1)
+        return cons
 
-        self.data.tables = {"production_orders": orders, "formulations": formulations,
-                            "equipment": equipment, "inventory_lots": lots,
-                            "production_batches": batches, "lab_tests": lab,
-                            "material_consumption": cons}
-        self._inject()
-        return self.data
+    def _scenario_b_lot(self, cons):
+        """Pick the carbon black lot that fed the most batches in the window (Scenario B)."""
+        lo, hi = SCENARIO_B_WINDOW
+        use: dict[str, list[dict]] = {}
+        for c in cons:
+            lot = c["_lot"]
+            if MATERIAL_INFO[lot["material_code"]][2] != "Carbon Black":
+                continue
+            if lo <= c["_batch"]["_start"].date() <= hi:
+                use.setdefault(lot["lot_id"], []).append(c["_batch"])
+
+        def score(item):
+            # a lot shared by several compounds and mixers, used by about a dozen batches
+            bs = item[1]
+            comps = {b["compound_code"] for b in bs}
+            mixers = {b["machine_id"] for b in bs}
+            return (len(comps) >= 2 and len(mixers) >= 2, -abs(len(bs) - 12))
+
+        lot_id, bs = max(use.items(), key=score)
+        return lot_id, {b["batch_id"] for b in bs}
+
+    # ------------------------------------------------------------------ specifications
+    def _spec_limits(self, compounds):
+        r = self.r
+        specs = []
+        tightened = set(r.sample([c["compound_code"] for c in compounds], 4))
+        for c in compounds:
+            for test in TEST_TYPES:
+                lo, tgt, hi = spec_window(test, c["expected"][test])
+                row = {"compound_code": c["compound_code"], "test_type": test,
+                       "lower_limit": "" if lo is None else _num(lo, 2),
+                       "target": "" if tgt is None else _num(tgt, 2),
+                       "upper_limit": "" if hi is None else _num(hi, 2),
+                       "unit": SPEC_UNIT[test], "effective_from": _d(date(2023, 1, 1)),
+                       "effective_to": "", "_lo": lo, "_hi": hi,
+                       "_from": date(2023, 1, 1), "_to": None}
+                specs.append(row)
+                if test == "Hardness" and c["compound_code"] in tightened:
+                    row["effective_to"] = _d(date(2025, 5, 31))
+                    row["_to"] = date(2025, 5, 31)
+                    specs.append(dict(row, lower_limit=_num(tgt - 4, 2),
+                                      upper_limit=_num(tgt + 4, 2),
+                                      effective_from=_d(date(2025, 6, 1)), effective_to="",
+                                      _lo=tgt - 4, _hi=tgt + 4, _from=date(2025, 6, 1), _to=None))
+        for n, s in enumerate(specs, 1):
+            s["spec_id"] = f"SPEC-{n:04d}"
+        self.tightened = sorted(tightened)
+        return specs
+
+    @staticmethod
+    def spec_for(specs, compound, test, on: date):
+        for s in specs:
+            if s["compound_code"] == compound and s["test_type"] == test and \
+                    s["_from"] <= on and (s["_to"] is None or on <= s["_to"]):
+                return s
+        return None
+
+    # ------------------------------------------------------------------ lab results
+    def _lab_tests(self, batches, equipment, specs, bad_batches):
+        r = self.r
+        lab = []
+        plan = [2] * 800 + [3] * 100 + [1] * 85 + [0] * 15  # 15 batches await testing
+        r.shuffle(plan)
+        others = ["Tensile Strength", "Elongation at Break", "Mooney Viscosity",
+                  "Specific Gravity", "Cure Time t90"]
+        tn = 0
+        retests = 0
+        for b, k in zip(batches, plan, strict=True):
+            if k == 0:
+                continue
+            types = ["Hardness"] + r.sample(others, k - 1)
+            if b["batch_id"] in bad_batches and "Tensile Strength" not in types:
+                if len(types) > 1:
+                    types[1] = "Tensile Strength"
+                else:
+                    types.append("Tensile Strength")
+            form = b["_form"]
+            exp = form["_expected"]
+            dtemp = b["_temp"] - b["_mixer"]["_mean_temp"] - b["_drift"]
+            drift = b["_drift"]
+            bad = b["batch_id"] in bad_batches
+            for t in types:
+                tdate = b["_start"] + timedelta(hours=r.randint(4, 48))
+                if t == "Hardness":
+                    v = exp[t] + 0.05 * dtemp + SCENARIO_A_HARDNESS_PER_C * drift + r.gauss(0, 1.2)
+                elif t == "Tensile Strength":
+                    v = exp[t] + r.gauss(0, 1.0) - (SCENARIO_B_TENSILE_DROP if bad else 0)
+                elif t == "Elongation at Break":
+                    v = exp[t] + r.gauss(0, 25) - (SCENARIO_B_ELONGATION_DROP if bad else 0)
+                elif t == "Mooney Viscosity":
+                    v = exp[t] + SCENARIO_A_MOONEY_PER_C * drift + r.gauss(0, 3)
+                elif t == "Specific Gravity":
+                    v = exp[t] + r.gauss(0, 0.008)
+                else:
+                    v = exp[t] - 0.04 * dtemp + r.gauss(0, 0.4)
+                nd = 3 if t == "Specific Gravity" else 1
+                tn += 1
+                row = {
+                    "test_id": f"LT-{tn:06d}", "batch_id": b["batch_id"], "test_type": t,
+                    "test_date": _dt(tdate), "result_value": _num(v, nd),
+                    "result_unit": TEST_UNIT[t],
+                    "instrument_id": r.choice(self.instruments[TEST_INSTRUMENT[t]])["machine_id"],
+                    "technician_id": f"TECH-{r.randint(1, 12):02d}", "_batch": b,
+                    "_value": round(v, nd), "_retest": False,
+                }
+                lab.append(row)
+                # a failed first result is usually retested once (not counted in yield)
+                spec = self.spec_for(specs, b["compound_code"], t, tdate.date())
+                out = spec and ((spec["_lo"] is not None and v < spec["_lo"]) or
+                                (spec["_hi"] is not None and v > spec["_hi"]))
+                if out and retests < 15 and r.random() < 0.5:
+                    retests += 1
+                    tn += 1
+                    v2 = v + r.gauss(0, 0.6)
+                    lab.append(dict(row, test_id=f"LT-{tn:06d}",
+                                    test_date=_dt(tdate + timedelta(hours=r.randint(6, 30))),
+                                    result_value=_num(v2, nd), _value=round(v2, nd),
+                                    _retest=True))
+        return lab
+
+    def _statuses_from_results(self, batches, lab, specs):
+        """Batches with an out-of-spec first result are usually put on hold or reworked."""
+        r = self.r
+        failed = set()
+        for x in lab:
+            if x["_retest"]:
+                continue
+            b = x["_batch"]
+            spec = self.spec_for(specs, b["compound_code"], x["test_type"],
+                                 datetime.strptime(x["test_date"], "%Y-%m-%d %H:%M").date())
+            if spec and ((spec["_lo"] is not None and x["_value"] < spec["_lo"]) or
+                         (spec["_hi"] is not None and x["_value"] > spec["_hi"])):
+                failed.add(b["batch_id"])
+        for b in batches:
+            if b["batch_id"] in failed:
+                b["batch_status"] = r.choices(["Rework", "On Hold", "Completed"], [50, 30, 20])[0]
+        self.failed_batches = failed
+
+    def _record_scenarios(self, batches, lab, bad_lot, bad_batches, specs):
+        a_batches = [b for b in batches if b["_drift"] > 0]
+        a_fail = [b for b in a_batches if b["batch_id"] in self.failed_batches]
+        b_rows = [b for b in batches if b["batch_id"] in bad_batches]
+        b_tensile = [x for x in lab if x["batch_id"] in bad_batches and not x["_retest"]
+                     and x["test_type"] == "Tensile Strength"]
+        self.data.scenarios = {
+            "A": {"mixer": SCENARIO_A_MIXER, "last_pm": SCENARIO_A_LAST_PM,
+                  "pm_due": SCENARIO_A_DUE, "affected_batches": len(a_batches),
+                  "batches_with_out_of_spec_result": len(a_fail),
+                  "max_drift_c": round(max((b["_drift"] for b in a_batches), default=0), 1)},
+            "B": {"lot_id": bad_lot, "material": next(
+                c["material_code"] for c in self.data_cons_lookup(bad_lot)),
+                  "batches": len(b_rows), "tensile_tests": len(b_tensile),
+                  "compounds": sorted({b["compound_code"] for b in b_rows}),
+                  "mixers": sorted({b["machine_id"] for b in b_rows})},
+            "tightened_hardness_specs": self.tightened,
+        }
+
+    def data_cons_lookup(self, lot_id):
+        return [c for c in self.data.tables["material_consumption"] if c["lot_id"] == lot_id]
 
     # ------------------------------------------------------------------ injection
     def _inject(self):
@@ -460,41 +876,41 @@ class Generator:
 
         # --- Inventory lots
         rows, used, ds = t["inventory_lots"], set(), "inventory_lots"
-        unused = lambda l: l["lot_id"] not in consumed_lots  # noqa: E731
-        for l in self.pick(rows, 6, used):
-            l["quantity_received"] = _num(float(l["quantity_received"]) / 0.45359237, 0)
-            l["quantity_on_hand"] = _num(float(l["quantity_on_hand"]) / 0.45359237, 1)
-            l["quantity_unit"] = r.choice(["lb", "lbs", "LB"])
-            self.note(ds, l["lot_id"], "Quantities in pounds", "Info; converted to kg")
-        for l in self.pick(rows, 3, used, lambda l: float(l["quantity_received"]) < 3000):
-            l["quantity_received"] = _num(float(l["quantity_received"]) * 1000, 0)
-            l["quantity_on_hand"] = _num(float(l["quantity_on_hand"]) * 1000, 0)
-            l["quantity_unit"] = "g"
-            self.note(ds, l["lot_id"], "Quantities in grams", "Info; converted to kg")
-        for l in self.pick(rows, 2, used, unused):
-            l["expiry_date"] = _d(l["_rec"] - timedelta(days=30))
-            self.note(ds, l["lot_id"], "Expiry before receipt", "Error; quarantined")
-        for l in self.pick(rows, 3, used):
-            l["expiry_date"] = ""
-            self.note(ds, l["lot_id"], "Missing expiry date", "Warning")
-        for l in self.pick(rows, 2, used, unused):
-            l["quantity_unit"] = "bags"
-            self.note(ds, l["lot_id"], "Unknown unit 'bags'", "Error; quarantined")
-        for l in self.pick(rows, 3, used):
-            l["received_date"] = _us(l["_rec"])
-            self.note(ds, l["lot_id"], "US date format", "Info; standardized")
-        for l in self.pick(rows, 2, used):
-            l["qc_status"] = l["qc_status"].lower()
-            self.note(ds, l["lot_id"], "Lower-case QC status", "Standardized")
-        (l,) = self.pick(rows, 1, used, lambda l: l["quantity_unit"] == "kg")
-        l["quantity_on_hand"] = _num(float(l["quantity_received"]) + 100, 0)
-        self.note(ds, l["lot_id"], "On hand exceeds received", "Warning")
-        copies = [dict(l) for l in self.pick(rows, 2, used)]
+        unused = lambda lt: lt["lot_id"] not in consumed_lots  # noqa: E731
+        for lt in self.pick(rows, 6, used):
+            lt["quantity_received"] = _num(float(lt["quantity_received"]) / 0.45359237, 0)
+            lt["quantity_on_hand"] = _num(float(lt["quantity_on_hand"]) / 0.45359237, 1)
+            lt["quantity_unit"] = r.choice(["lb", "lbs", "LB"])
+            self.note(ds, lt["lot_id"], "Quantities in pounds", "Info; converted to kg")
+        for lt in self.pick(rows, 3, used, lambda lt: float(lt["quantity_received"]) < 3000):
+            lt["quantity_received"] = _num(float(lt["quantity_received"]) * 1000, 0)
+            lt["quantity_on_hand"] = _num(float(lt["quantity_on_hand"]) * 1000, 0)
+            lt["quantity_unit"] = "g"
+            self.note(ds, lt["lot_id"], "Quantities in grams", "Info; converted to kg")
+        for lt in self.pick(rows, 2, used, unused):
+            lt["expiry_date"] = _d(lt["_rec"] - timedelta(days=30))
+            self.note(ds, lt["lot_id"], "Expiry before receipt", "Error; quarantined")
+        for lt in self.pick(rows, 3, used):
+            lt["expiry_date"] = ""
+            self.note(ds, lt["lot_id"], "Missing expiry date", "Warning")
+        for lt in self.pick(rows, 2, used, unused):
+            lt["quantity_unit"] = "bags"
+            self.note(ds, lt["lot_id"], "Unknown unit 'bags'", "Error; quarantined")
+        for lt in self.pick(rows, 3, used):
+            lt["received_date"] = _us(lt["_rec"])
+            self.note(ds, lt["lot_id"], "US date format", "Info; standardized")
+        for lt in self.pick(rows, 2, used):
+            lt["qc_status"] = lt["qc_status"].lower()
+            self.note(ds, lt["lot_id"], "Lower-case QC status", "Standardized")
+        (lt,) = self.pick(rows, 1, used, lambda lt: lt["quantity_unit"] == "kg")
+        lt["quantity_on_hand"] = _num(float(lt["quantity_received"]) + 100, 0)
+        self.note(ds, lt["lot_id"], "On hand exceeds received", "Warning")
+        copies = [dict(lt) for lt in self.pick(rows, 2, used)]
         for c in copies:
             self.note(ds, c["lot_id"], "Exact duplicate row", "Warning; copy quarantined")
-        (l,) = self.pick(rows, 1, used, unused)
-        conflict = dict(l, storage_location="WH-Z99")
-        self.note(ds, l["lot_id"], "Same lot ID with different location",
+        (lt,) = self.pick(rows, 1, used, unused)
+        conflict = dict(lt, storage_location="WH-Z99")
+        self.note(ds, lt["lot_id"], "Same lot ID with different location",
                   "Error; both rows quarantined")
         self.insert_copies(rows, copies + [conflict])
 
@@ -667,10 +1083,142 @@ class Generator:
         self.insert_copies(rows, copies)
 
 
+
+    def _inject_new_datasets(self):
+        """Controlled problems for the datasets added in step 2.
+
+        Errors are only placed on records nothing else depends on (extra spec rows and
+        maintenance events), so they never cascade into unrelated quarantines.
+        """
+        r = self.r
+        t = self.data.tables
+        not_a = lambda ev: ev["machine_id"] != SCENARIO_A_MIXER  # noqa: E731
+
+        # --- Compounds
+        rows, used, ds = t["compounds"], set(), "compounds"
+        (c,) = self.pick(rows, 1, used)
+        c["polymer_family"] = c["polymer_family"].lower()
+        self.note(ds, c["compound_code"], "Lower-case polymer family", "Standardized")
+        (c,) = self.pick(rows, 1, used)
+        c["application"] = ""
+        self.note(ds, c["compound_code"], "Missing application", "Info")
+        copies = [dict(c) for c in self.pick(rows, 1, used)]
+        self.note(ds, copies[0]["compound_code"], "Exact duplicate row",
+                  "Warning; copy quarantined")
+        self.insert_copies(rows, copies)
+
+        # --- Customers
+        rows, used, ds = t["customers"], set(), "customers"
+        for c in self.pick(rows, 2, used):
+            c["region"] = ""
+            self.note(ds, c["customer_code"], "Missing region", "Info")
+        (c,) = self.pick(rows, 1, used)
+        c["segment"] = c["segment"].upper()
+        self.note(ds, c["customer_code"], "Upper-case segment", "Standardized")
+        copies = [dict(c) for c in self.pick(rows, 1, used)]
+        self.note(ds, copies[0]["customer_code"], "Exact duplicate row",
+                  "Warning; copy quarantined")
+        self.insert_copies(rows, copies)
+
+        # --- Materials
+        rows, used, ds = t["materials"], set(), "materials"
+        (m,) = self.pick(rows, 1, used)
+        m["lead_time_days"] = "120"
+        self.note(ds, m["material_code"], "Lead time above typical range", "Warning")
+        (m,) = self.pick(rows, 1, used)
+        m["reorder_point_kg"] = ""
+        self.note(ds, m["material_code"], "Missing reorder point", "Info")
+
+        # --- Specification limits (extra rows; the real specs stay intact except one)
+        rows, ds = t["spec_limits"], "spec_limits"
+        base = r.choice([s for s in rows if s["test_type"] == "Hardness" and not s["_to"]])
+        extra = [dict(base, spec_id="SPEC-9001", effective_from="2026-01-01",
+                      lower_limit=_num(float(base["upper_limit"]) + 2, 2)),
+                 dict(r.choice([s for s in rows if s["test_type"] == "Tensile Strength"]),
+                      spec_id="SPEC-9002", effective_from="2026-01-01", unit="psi")]
+        self.note(ds, "SPEC-9001", "Lower limit above upper limit", "Error; quarantined")
+        self.note(ds, "SPEC-9002", "Tensile limit in psi", "Error; quarantined")
+        twin = r.choice([s for s in rows if s["test_type"] == "Cure Time t90"])
+        extra.append(dict(twin, spec_id="SPEC-9003",
+                          upper_limit=_num(float(twin["upper_limit"]) + 1, 2)))
+        for key in (twin["spec_id"], "SPEC-9003"):
+            self.note(ds, key, "Same compound, test and start date under two IDs",
+                      "Error; both rows quarantined")
+        self.insert_copies(rows, extra)
+
+        # --- Maintenance events
+        rows, used, ds = t["maintenance_events"], set(), "maintenance_events"
+        for ev in self.pick(rows, 2, used, not_a):
+            ev["end_time"] = _dt(ev["_start"] - timedelta(hours=2))
+            self.note(ds, ev["event_id"], "End before start", "Error; quarantined")
+        (ev,) = self.pick(rows, 1, used, not_a)
+        ev["machine_id"] = "MIX-77"
+        self.note(ds, ev["event_id"], "Unmatched machine ID", "Error; quarantined")
+        for ev in self.pick(rows, 2, used, not_a):
+            ev["start_time"] = _us(ev["_start"], True)
+            self.note(ds, ev["event_id"], "US date-time format", "Info; standardized")
+        for ev in self.pick(rows, 2, used, lambda e: not_a(e) and
+                            (e["_end"] - e["_start"]).total_seconds() < 6 * 3600):
+            hours = (ev["_end"] - ev["_start"]).total_seconds() / 3600
+            ev["downtime_hours"] = _num(hours + 5, 1)
+            self.note(ds, ev["event_id"], "Downtime longer than the event", "Warning")
+        for ev in self.pick(rows, 2, used, not_a):
+            ev["end_time"] = ""
+            self.note(ds, ev["event_id"], "Missing end time", "Warning")
+        copies = [dict(ev) for ev in self.pick(rows, 1, used, not_a)]
+        self.note(ds, copies[0]["event_id"], "Exact duplicate row", "Warning; copy quarantined")
+        self.insert_copies(rows, copies)
+
+
 # Lab file uses business-style headers to exercise column-name standardization
 LAB_HEADER_STYLE = {"test_id": "Test ID", "batch_id": "Batch ID", "test_type": "Test Type",
                     "test_date": "Test Date", "result_value": "Result", "result_unit": "Unit",
                     "instrument_id": "Instrument", "technician_id": "Technician"}
+
+
+def scenarios_markdown(data: SyntheticData, seed: int) -> str:
+    a, b = data.scenarios["A"], data.scenarios["B"]
+    return f"""# Planted scenarios (seed {seed})
+
+{ILLUSTRATIVE_HEADER}
+
+These problems are built into the synthetic data on purpose so the demo has something real
+to find. Detection is the platform's job; nothing below is fed to it.
+
+## Property model
+
+Lab results follow `expected_properties()` in `compound_intelligence/data/synthetic.py`:
+hardness rises with carbon black and filler and falls with oil; tensile strength and Mooney
+viscosity rise with carbon black; elongation falls with carbon black and filler; cure time
+falls with accelerator and sulfur. Small process effects (dump temperature) and noise are
+added. Coefficients are illustrative, not real compound science.
+
+Specification limits are set around each compound's expected values. Hardness specs were
+tightened from 1 June 2025 for {", ".join(data.scenarios["tightened_hardness_specs"])}.
+
+## Scenario A: mixer {a["mixer"]} misses maintenance
+
+- Last preventive maintenance done: {a["last_pm"]:%d %b %Y}; next was due {a["pm_due"]:%d %b %Y}
+  and never happened.
+- After the due date, its dump temperature creeps up about {SCENARIO_A_DRIFT_C_PER_WEEK} °C per
+  week (largest drift {a["max_drift_c"]} °C), mix time and energy rise, and hardness and Mooney
+  viscosity of everything it mixes drift high.
+- {a["affected_batches"]} batches affected; {a["batches_with_out_of_spec_result"]} have at least one
+  out-of-spec first result.
+- Three temperature-control breakdowns on {a["mixer"]} in September and October 2025.
+- Expected path in the app: overdue maintenance → process drift → hardness drift and out-of-spec
+  alerts → traceability shows the common mixer → issue for maintenance.
+
+## Scenario B: an off-grade carbon black lot
+
+- Lot {b["lot_id"]} ({b["material"]}) was released but is off-grade.
+- {b["batches"]} batches used it, across {len(b["compounds"])} compounds
+  ({", ".join(b["compounds"])}) and {len(b["mixers"])} mixers ({", ".join(b["mixers"])}).
+- Their tensile strength is about {SCENARIO_B_TENSILE_DROP} MPa low and elongation about
+  {SCENARIO_B_ELONGATION_DROP:g}% low; {b["tensile_tests"]} of them have a tensile test.
+- Expected path in the app: low-tensile out-of-spec alerts → traceability shows the shared lot →
+  forward trace lists every batch that used it → issue for quality.
+"""
 
 
 def write_csvs(out_dir: Path, seed: int = 42) -> dict[str, int]:
@@ -680,7 +1228,8 @@ def write_csvs(out_dir: Path, seed: int = 42) -> dict[str, int]:
     out_dir.mkdir(parents=True, exist_ok=True)
     data = Generator(seed).build()
     counts = {}
-    for key, rows in data.tables.items():
+    for key in DATASETS:
+        rows = data.tables[key]
         spec = DATASETS[key]
         cols = spec.field_names
         header = [LAB_HEADER_STYLE.get(c, c) for c in cols] if key == "lab_tests" else cols
@@ -695,9 +1244,25 @@ def write_csvs(out_dir: Path, seed: int = 42) -> dict[str, int]:
         w = csv.DictWriter(fh, fieldnames=["dataset", "record_key", "issue", "expected_handling"])
         w.writeheader()
         w.writerows(data.injected)
+    (out_dir / "PLANTED_SCENARIOS.md").write_text(scenarios_markdown(data, seed),
+                                                  encoding="utf-8")
     (out_dir / "README.txt").write_text(
         f"{ILLUSTRATIVE_HEADER}\n\nGenerated with seed {seed}. Load files in this order:\n"
         + "\n".join(f"  {i + 1}. {DATASETS[k].sample_file}" for i, k in enumerate(DATASETS))
-        + "\n\nINJECTED_ISSUES.csv lists every deliberately introduced data-quality problem.\n",
+        + "\n\nINJECTED_ISSUES.csv lists every deliberately introduced data-quality problem.\n"
+        + "PLANTED_SCENARIOS.md describes the two operational problems built into the data.\n",
         encoding="utf-8")
     return counts
+
+
+def seed_demo_users(db) -> int:
+    """Insert the fictional demo users if they are not there yet. Returns rows added."""
+    table = db.app["app_users"]
+    with db.begin() as c:
+        existing = {row[0] for row in c.execute(table.select().with_only_columns(
+            table.c.user_id))}
+        new = [{"user_id": u, "display_name": n, "role": role, "is_active": True}
+               for u, n, role in DEMO_USERS if u not in existing]
+        if new:
+            c.execute(table.insert(), new)
+    return len(new)

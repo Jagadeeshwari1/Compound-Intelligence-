@@ -558,7 +558,9 @@ def _spec_limit_rules(p: dict, row: int, key: str | None) -> list[Issue]:
     if test in LAB_TEST_SPECS:
         kind, hmin, hmax, _, _ = LAB_TEST_SPECS[test]
         std = units.standard_unit(kind)
-        if unit is not None and unit != std:
+        if unit is None and kind != "dimensionless":
+            add("unit", ERROR, f"{test} limits need a unit ({units.display(std) or std}).")
+        elif unit is not None and unit != std:
             add("unit", ERROR, f"{test} limits must be given in {units.display(std) or std}, "
                 f"not '{unit}'. Convert the limits before loading.", unit)
         for name, v in (("lower_limit", lo), ("target", tgt), ("upper_limit", hi)):

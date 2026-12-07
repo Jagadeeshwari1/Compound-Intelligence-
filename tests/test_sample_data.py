@@ -37,6 +37,25 @@ def test_generated_volumes_match_brief(loaded):
     assert 500 <= counts["inventory_lots"] <= 510
     assert 100 <= counts["equipment"] <= 105
     assert 300 <= counts["production_orders"] <= 305
+    assert 20 <= counts["compounds"] <= 22
+    assert 45 <= counts["customers"] <= 47
+    assert counts["materials"] == 22
+    assert 120 <= counts["spec_limits"] <= 130
+    assert 450 <= counts["maintenance_events"] <= 650
+
+
+def test_planted_scenarios_reach_clean_data(loaded):
+    """Both scenarios survive validation: their records load, they are not quarantined."""
+    db, _, _, _ = loaded
+    events = db.clean_df("maintenance_events")
+    mix02 = events[events["machine_id"] == "MIX-02"]
+    assert (mix02["event_type"] == "Breakdown").sum() >= 3
+    lots = db.clean_df("inventory_lots")
+    cons = db.clean_df("material_consumption")
+    shared = cons.groupby("lot_id")["batch_id"].nunique()
+    released_black = lots[(lots["material_category"] == "Carbon Black") &
+                          (lots["qc_status"] == "Released")]["lot_id"]
+    assert shared.reindex(released_black).max() >= 8
 
 
 def test_every_dataset_processed(loaded):

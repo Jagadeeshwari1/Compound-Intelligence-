@@ -234,3 +234,12 @@ def test_other_schema_version_is_refused(tmp_path):
 def test_reset_keeps_schema_version(db):
     db.reset(actor="tester")
     test_new_database_records_schema_version(db)
+
+
+def test_spec_unit_required_except_for_dimensionless_tests(masters_loaded, db):
+    s = load(masters_loaded, "spec_limits", [
+        spec_limit(1, test_type="Specific Gravity", unit="", lower_limit="1.10",
+                   target="1.14", upper_limit="1.18"),
+        spec_limit(2, unit="")])
+    assert s.rows_loaded == 1 and s.rows_quarantined == 1
+    assert list(issues(db, s.import_id, "SPEC_LOGIC")["record_key"]) == ["SPEC-0002"]
