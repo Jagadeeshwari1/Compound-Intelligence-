@@ -1,7 +1,10 @@
 """Rebuild the demo from scratch in one command.
 
 1. Deletes the demo SQLite database (preserved upload files are kept).
-2. Regenerates the illustrative sample CSVs (fixed seed, so the demo is repeatable).
+2. Generates the illustrative CSVs (fixed seed, so the demo is repeatable). The default
+   scale of 20 gives about 20,000 batches, enough for the four mixers to run about two
+   thirds of their planned time, like a real plant; --scale 1 gives the small sample in
+   data/sample (about 1,000 batches) and loads in about 10 seconds.
 3. Loads every file through the full pipeline, in dependency order.
 4. Adds the fictional demo users.
 
@@ -32,17 +35,24 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seed", type=int, default=42, help="random seed (default 42)")
-    ap.add_argument("--dir", default=str(config.SAMPLE_DATA_DIR),
-                    help="where to write the sample CSVs")
+    ap.add_argument("--scale", type=int, default=20,
+                    help="data volume: 1 = about 1,000 batches; 20 (default) = about 20,000")
+    ap.add_argument("--dir", default=None,
+                    help="where to write the CSVs (default: storage/demo_data, or data/sample "
+                         "for --scale 1)")
     args = ap.parse_args()
+    if args.dir is None:
+        args.dir = str(config.SAMPLE_DATA_DIR if args.scale == 1
+                       else config.storage_dir() / "demo_data")
 
     started = time.perf_counter()
     url = config.database_url()
     delete_sqlite_file(url)
     print(f"Deleted the demo database ({url}).")
 
-    counts = write_csvs(Path(args.dir), args.seed)
-    print(f"Generated {sum(counts.values()):,} sample rows with seed {args.seed} in {args.dir}.")
+    counts = write_csvs(Path(args.dir), args.seed, args.scale)
+    print(f"Generated {sum(counts.values()):,} rows (seed {args.seed}, scale {args.scale}) in "
+          f"{args.dir}. Loading them takes about {max(10, sum(counts.values()) // 900)} s.")
 
     db = Database(url)
     ok = True

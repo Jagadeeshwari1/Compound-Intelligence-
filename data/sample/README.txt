@@ -1,6 +1,6 @@
 ILLUSTRATIVE SYNTHETIC DATA - not actual TCM data or approved specifications
 
-Generated with seed 42. Load files in this order:
+Generated with seed 42, scale 1. Load files in this order:
   1. compounds.csv
   2. customers.csv
   3. materials.csv

@@ -106,9 +106,10 @@ def test_period_metrics_by_hand(data):
     assert m["cycle_n"] == 4 and m["cycle_missing"] == 1
     assert m["planned_kg"] == 1500                 # cancelled order excluded
     assert m["orders_finished"] == 2 and m["orders_on_time"] == 1 and m["orders_late"] == 1
+    assert m["orders_overdue"] == 1                # PO-3: past due, unfinished
     assert m["downtime_h"] == 6                    # E2 falls back to its 2 h duration
     assert m["unplanned_h"] == 4 and m["breakdowns"] == 1
-    assert m["calendar_h"] == 24 * 4 * 2
+    assert m["scheduled_h"] == 48 * 2              # Fri 24 + Sat 6 + Sun 0 + Mon 18, 2 mixers
     assert m["running_h"] == pytest.approx(195 / 60)
 
 
@@ -117,12 +118,12 @@ def test_kpi_values_by_hand(data):
     assert v["good_output"] == 650
     assert v["batches_completed"] == 4
     assert v["plan_attainment"] == pytest.approx(650 / 1500 * 100)
-    assert v["on_time_rate"] == 50
+    assert v["on_time_rate"] == pytest.approx(100 / 3)   # PO-1 on time; PO-2 late; PO-3 overdue
     assert v["avg_cycle_min"] == pytest.approx(48.75)
     assert v["rework_scrap_rate"] == 20
     assert v["downtime_hours"] == 6
-    assert v["availability"] == pytest.approx(100 - 6 / 192 * 100)
-    assert v["utilization"] == pytest.approx((195 / 60) / (192 - 6) * 100)
+    assert v["availability"] == pytest.approx(100 - 6 / 96 * 100)
+    assert v["utilization"] == pytest.approx((195 / 60) / (96 - 6) * 100)
 
 
 def test_previous_period_comparison(data):
@@ -132,6 +133,15 @@ def test_previous_period_comparison(data):
     assert out.change_text == "+550% vs previous period"
     rate = kpi(data, PERIOD, "rework_scrap_rate")
     assert rate.previous == 0 and rate.change_text == "+20.0 pts vs previous period"
+
+
+def test_zero_previous_value_is_described():
+    k = ops.KpiResult("downtime_hours", "Downtime", "h", 6.0, 0.0, ON_TRACK, "", "")
+    assert k.change_text == "previous period: 0.0 h"
+
+
+def test_on_time_note_mentions_overdue_orders(data):
+    assert "1 unfinished order already past due" in kpi(data, PERIOD, "on_time_rate").note
 
 
 def test_missing_values_are_reported_in_notes(data):
@@ -188,7 +198,7 @@ def test_machine_comparison_by_hand(data):
     assert mc.loc["MIX-02", "avg_cycle_min"] == 60
     assert mc.loc["MIX-02", "rework_scrap_pct"] == 50
     assert mc.loc["MIX-01", "planned_down_h"] == 2 and mc.loc["MIX-02", "unplanned_down_h"] == 4
-    assert mc.loc["MIX-02", "availability_pct"] == pytest.approx(100 - 4 / 96 * 100)
+    assert mc.loc["MIX-02", "availability_pct"] == pytest.approx(100 - 4 / 48 * 100)
     assert mc.loc["MIX-02", "maintenance_overdue_days"] == 12
     assert pd.isna(mc.loc["MIX-01", "maintenance_overdue_days"])
 
@@ -222,7 +232,7 @@ def test_filters_select_the_right_batches(data, f, batches):
 def test_machine_filter_limits_downtime_and_hides_plan(data):
     f = Filters(start=PERIOD.start, end=PERIOD.end, machines=("MIX-01",))
     m = ops.period_metrics(data, f)
-    assert m["downtime_h"] == 2 and m["calendar_h"] == 24 * 4
+    assert m["downtime_h"] == 2 and m["scheduled_h"] == 48
     plan = kpi(data, f, "plan_attainment")
     assert plan.value is None and plan.status == NO_DATA and "per order" in plan.note
     assert f.splits_plan and not PERIOD.splits_plan
@@ -302,6 +312,18 @@ def test_insights_quote_the_calculated_numbers(data):
 ])
 def test_kpi_status_rules(key, value, previous, expected):
     assert KPIS[key].status(value, previous) == expected
+
+
+@pytest.mark.parametrize("start, end, hours", [
+    (date(2025, 1, 6), date(2025, 1, 12), 120),     # Monday to Sunday: one production week
+    (date(2025, 1, 6), date(2025, 1, 6), 18),       # Monday from 06:00
+    (date(2025, 1, 11), date(2025, 1, 12), 6),      # weekend: Saturday until 06:00
+    (date(2025, 1, 6), date(2025, 2, 2), 480),      # four weeks
+    (date(2025, 1, 10), date(2025, 1, 9), 0),       # end before start
+    (None, date(2025, 1, 9), 0),
+])
+def test_planned_hours(start, end, hours):
+    assert ops.planned_hours(start, end) == hours
 
 
 def test_value_formatting():

@@ -23,6 +23,11 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
 ALLOWED_EXTENSIONS = {".csv"}
 MAX_ROWS = 500_000
 
+# Planned production week (ILLUSTRATIVE): three 8-hour shifts, Monday 06:00 to Saturday 06:00.
+# Availability and utilization are measured against these planned hours.
+PRODUCTION_WEEK_TEXT = "Monday 06:00 to Saturday 06:00 (three 8-hour shifts, five days a week)"
+PLANNED_HOURS_BY_WEEKDAY = {0: 18, 1: 24, 2: 24, 3: 24, 4: 24, 5: 6, 6: 0}   # Monday = 0
+
 # Date convention for slash-separated dates (documented assumption, logged on use)
 SLASH_DATE_CONVENTION = "MM/DD/YYYY"
 

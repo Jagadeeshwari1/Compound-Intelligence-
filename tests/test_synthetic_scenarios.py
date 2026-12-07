@@ -157,3 +157,86 @@ def test_demo_users_seeded_once(db):
     assert syn.seed_demo_users(db) == 0
     roles = set(db.read_df("app_users")["role"])
     assert {"Quality", "Maintenance", "R&D", "Management"} <= roles
+
+
+# ---------------------------------------------------------------- mixer scheduling
+
+def _check_schedule(g):
+    from datetime import timedelta
+
+    from compound_intelligence.core import config
+    batches = list({b["batch_id"]: b for b in g.data.tables["production_batches"]
+                    if "_start" in b}.values())
+    events = [e for e in g.data.tables["maintenance_events"] if "_start" in e]
+    for m in g.mixers:
+        mine = sorted((b for b in batches if b["machine_id"] == m["machine_id"]),
+                      key=lambda b: b["_start"])
+        downs = [(e["_start"], e["_end"]) for e in events if e["_machine"] == m["machine_id"]]
+        for a, b in zip(mine, mine[1:], strict=False):
+            assert b["_start"] >= a["_end"], (a["batch_id"], b["batch_id"])   # no overlap
+        for b in mine:
+            assert syn.open_at(b["_start"]) == b["_start"]                   # in the week
+            assert b["_end"] <= syn.week_close(b["_start"])
+            assert not any(s < b["_end"] and e > b["_start"] for s, e in downs), b["batch_id"]
+    # the generator's production week matches the hours the dashboard plans with
+    t, opened = syn.open_at(syn.datetime(2025, 1, 6)), 0
+    while t < syn.datetime(2025, 1, 13):
+        if syn.open_at(t) == t:
+            opened += 1
+        t += timedelta(hours=1)
+    assert opened == sum(config.PLANNED_HOURS_BY_WEEKDAY.values())
+    return batches
+
+
+def test_batches_never_overlap_and_respect_the_week(gen):
+    batches = _check_schedule(gen)
+    assert len(batches) == 1000
+
+
+def test_data_ends_on_the_last_production_day(gen):
+    last = max(b["_start"] for b in gen.data.tables["production_batches"] if "_start" in b)
+    assert gen.data_end == last.date()
+    assert all(e["_start"].date() <= gen.data_end
+               for e in gen.data.tables["maintenance_events"] if "_start" in e)
+
+
+def test_demo_scale_keeps_mixers_realistically_busy():
+    """At the demo scale the four mixers run about two thirds of their planned time."""
+    from compound_intelligence.services.operations import planned_hours
+    g = Generator(42, scale=20)
+    g.build()
+    batches = _check_schedule(g)
+    assert len(batches) == 20_000
+    first = min(b["_start"] for b in batches).date()
+    planned = planned_hours(first, g.data_end) * len(g.mixers)
+    down = sum(float(e["downtime_hours"]) for e in g.data.tables["maintenance_events"]
+               if "_start" in e and e["machine_id"].startswith("MIX"))
+    running = sum((b["_end"] - b["_start"]).total_seconds() / 3600 for b in batches)
+    assert 0.55 <= running / (planned - down) <= 0.80
+    ids = [b["batch_id"] for b in batches]
+    assert len(set(ids)) == len(ids)
+
+
+def test_scale_must_be_positive():
+    with pytest.raises(ValueError):
+        Generator(1, scale=0)
+
+
+def test_expected_properties_stay_inside_typical_ranges(gen):
+    """A clean recipe must not trigger range warnings: only planted problems and injected
+    errors should."""
+    from compound_intelligence.core.schemas import LAB_TEST_SPECS
+    for c in gen.compounds:
+        for test, value in c["expected"].items():
+            _, _, _, low, high = LAB_TEST_SPECS[test]
+            assert low <= value <= high, (c["compound_code"], test, round(value, 3))
+
+
+def test_event_downtime_never_exceeds_its_recorded_duration(gen):
+    injected = {i["record_key"] for i in gen.data.injected
+                if i["dataset"] == "maintenance_events"}
+    for e in gen.data.tables["maintenance_events"]:
+        if "_start" not in e or e["event_id"] in injected:
+            continue
+        minutes = (e["_end"] - e["_start"]).total_seconds() / 60
+        assert float(e["downtime_hours"]) <= minutes / 60 + 1e-9, e["event_id"]

@@ -60,9 +60,10 @@ KPIS: dict[str, KpiDefinition] = {k.key: k for k in (
         "up", "target", watch=95, act=85),
     KpiDefinition(
         "on_time_rate", "On-time orders", "%",
-        "Share of finished orders whose last batch was made on or before the due date.",
-        "Completed orders due in the period that finished by their due date ÷ completed "
-        "orders due in the period × 100.",
+        "Share of orders due in the period that were delivered by their due date. An order "
+        "that is past due and still unfinished counts as late.",
+        "Orders delivered on time ÷ (orders delivered + unfinished orders already past due), "
+        "for orders due in the period, × 100.",
         "up", "target", watch=95, act=85),
     KpiDefinition(
         "avg_cycle_min", "Average cycle time", "min",
@@ -81,13 +82,14 @@ KPIS: dict[str, KpiDefinition] = {k.key: k for k in (
         "down", "change", watch=25, act=50),
     KpiDefinition(
         "availability", "Machine availability", "%",
-        "Share of calendar time the selected mixers were not down for maintenance.",
-        "(1 − downtime hours ÷ (24 h × days × number of mixers)) × 100.",
+        "Share of planned production time the selected mixers were not down for "
+        "maintenance or breakdowns.",
+        "(1 − downtime hours ÷ planned hours) × 100. Planned hours: Monday 06:00 to "
+        "Saturday 06:00, three shifts, for each mixer.",
         "up", "target", watch=98, act=95),
     KpiDefinition(
         "utilization", "Mixer utilization", "%",
-        "Share of available time the mixers were actually running batches.",
-        "Sum of batch cycle times ÷ (calendar hours × number of mixers − downtime hours) "
-        "× 100.",
+        "Share of available planned time the mixers were actually running batches.",
+        "Sum of batch cycle times ÷ (planned hours − downtime hours) × 100.",
         "up", "target", watch=0, act=0),   # informative only: no status in the MVP
 )}

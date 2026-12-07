@@ -21,6 +21,7 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
+from compound_intelligence.core import config
 from compound_intelligence.core.kpi_definitions import (
     ACT,
     KPIS,
@@ -133,6 +134,18 @@ def _bounded(data: OperationsData, f: Filters) -> Filters:
     return replace(f, start=f.start or data.first_day, end=f.end or data.last_day)
 
 
+def planned_hours(start: date | None, end: date | None) -> float:
+    """Planned production hours of one mixer between two dates (inclusive)."""
+    if start is None or end is None or end < start:
+        return 0.0
+    days = (end - start).days + 1
+    full_weeks, rest = divmod(days, 7)
+    hours = full_weeks * sum(config.PLANNED_HOURS_BY_WEEKDAY.values())
+    for i in range(rest):
+        hours += config.PLANNED_HOURS_BY_WEEKDAY[(start + timedelta(days=i)).weekday()]
+    return float(hours)
+
+
 def _scope_machines(data: OperationsData, f: Filters) -> list[str]:
     return list(f.machines) if f.machines else list(data.mixers["machine_id"])
 
@@ -224,7 +237,7 @@ def period_metrics(data: OperationsData, f: Filters) -> dict:
     ev = f.events(data.events)
     ev = ev[ev["machine_id"].isin(machines)]
     days = f.days or 0
-    calendar_h = 24.0 * days * len(machines)
+    scheduled_h = planned_hours(f.start, f.end) * len(machines)
     good = b[b["is_good"]]
     cycles = b["cycle_min"].dropna()
     downtime_h = float(ev["downtime_h"].sum()) if not ev.empty else 0.0
@@ -234,9 +247,11 @@ def period_metrics(data: OperationsData, f: Filters) -> dict:
     orders = orders[~orders["order_status"].eq("Cancelled")] if not orders.empty else orders
     planned_kg = float(orders["ordered_quantity"].sum()) if not orders.empty else 0.0
     status = order_status(data, f)
-    finished = status[status["delivery_state"].isin(["Delivered on time", "Delivered late"])]
-    in_period = finished[finished["order_id"].isin(orders["order_id"])] if not finished.empty \
-        else finished
+    due = status[status["order_id"].isin(orders["order_id"])] if not status.empty else status
+    finished = due[due["delivery_state"].isin(["Delivered on time", "Delivered late"])] \
+        if not due.empty else due
+    overdue_n = int(due["delivery_state"].eq("Overdue").sum()) if not due.empty else 0
+    in_period = finished
 
     good_kg = float(good["batch_weight"].sum()) if not good.empty else 0.0
     return {
@@ -251,10 +266,11 @@ def period_metrics(data: OperationsData, f: Filters) -> dict:
         "orders_finished": len(in_period),
         "orders_on_time": int(in_period["delivery_state"].eq("Delivered on time").sum()),
         "orders_late": int(in_period["delivery_state"].eq("Delivered late").sum()),
+        "orders_overdue": overdue_n,
         "downtime_h": downtime_h,
         "unplanned_h": float(ev.loc[ev["kind"] == "Unplanned", "downtime_h"].sum()),
         "breakdowns": int(ev["event_type"].eq("Breakdown").sum()),
-        "calendar_h": calendar_h, "running_h": running_h,
+        "scheduled_h": scheduled_h, "running_h": running_h,
     }
 
 
@@ -264,17 +280,18 @@ def _pct(num: float, den: float) -> float | None:
 
 def kpi_values(m: dict, plan_applies: bool = True) -> dict[str, float | None]:
     has_batches = m["batches"] > 0
-    available_h = m["calendar_h"] - m["downtime_h"]
+    available_h = m["scheduled_h"] - m["downtime_h"]
     return {
         "good_output": m["good_kg"] if has_batches else None,
         "batches_completed": float(m["completed"]) if has_batches else None,
         "plan_attainment": _pct(m["good_kg"], m["planned_kg"]) if plan_applies else None,
-        "on_time_rate": _pct(m["orders_on_time"], m["orders_finished"]),
+        # a late order that is still unfinished counts against on-time delivery too
+        "on_time_rate": _pct(m["orders_on_time"], m["orders_finished"] + m["orders_overdue"]),
         "avg_cycle_min": m["cycle_mean"],
         "rework_scrap_rate": _pct(m["rework_scrap"], m["batches"]),
-        "downtime_hours": m["downtime_h"] if m["calendar_h"] else None,
-        "availability": (100 - _pct(m["downtime_h"], m["calendar_h"]))
-        if m["calendar_h"] else None,
+        "downtime_hours": m["downtime_h"] if m["scheduled_h"] else None,
+        "availability": max(0.0, 100 - _pct(m["downtime_h"], m["scheduled_h"]))
+        if m["scheduled_h"] else None,
         "utilization": _pct(m["running_h"], available_h) if available_h > 0 else None,
     }
 
@@ -300,6 +317,8 @@ class KpiResult:
     def change_text(self) -> str:
         if self.value is None or self.previous is None:
             return "no earlier period to compare"
+        if self.previous == 0 and self.unit != "%":
+            return f"previous period: {format_value(0.0, self.unit)}"
         if self.unit == "%":
             diff = self.value - self.previous
             return f"{diff:+.1f} pts vs previous period"
@@ -354,8 +373,11 @@ def kpis(data: OperationsData, f: Filters, keys: list[str] | None = None) -> lis
                    "cannot be applied to them."
         elif key == "plan_attainment" and now["planned_kg"] == 0:
             note = "No orders are due in this period."
-        elif key == "on_time_rate" and now["orders_finished"] == 0:
-            note = "No finished orders were due in this period."
+        elif key == "on_time_rate" and now["orders_finished"] + now["orders_overdue"] == 0:
+            note = "No orders were due by this date in the period."
+        elif key == "on_time_rate" and now["orders_overdue"]:
+            note = f"Includes {now['orders_overdue']} unfinished order" \
+                   f"{'s' if now['orders_overdue'] > 1 else ''} already past due."
         out.append(KpiResult(key, d.label, d.unit, v, p, status, d.definition, d.formula,
                              note, change))
     return out
@@ -465,9 +487,10 @@ def machine_comparison(data: OperationsData, f: Filters) -> pd.DataFrame:
     out["unplanned_down_h"] = out["machine_id"].map(
         down["Unplanned"] if "Unplanned" in down else pd.Series(dtype=float)).fillna(0.0)
     out["downtime_h"] = out["planned_down_h"] + out["unplanned_down_h"]
-    calendar = 24.0 * (f.days or 0)
-    out["availability_pct"] = (100 - out["downtime_h"] / calendar * 100) if calendar else np.nan
-    avail_h = calendar - out["downtime_h"]
+    scheduled = planned_hours(f.start, f.end)
+    out["availability_pct"] = (100 - out["downtime_h"] / scheduled * 100).clip(lower=0) \
+        if scheduled else np.nan
+    avail_h = scheduled - out["downtime_h"]
     out["utilization_pct"] = (out["running_h"] / avail_h * 100).where(avail_h > 0)
     info = data.mixers.set_index("machine_id")
     nxt = out["machine_id"].map(info["next_maintenance_due"]) \
@@ -634,8 +657,9 @@ def insights(data: OperationsData, f: Filters) -> list[Insight]:
                          f" past due; the oldest, {worst['order_id']}, is "
                          f"{int(worst['delay_days'])} days overdue")
         if parts:
-            rate = KPIS["on_time_rate"].status(
-                (finished - now["orders_late"]) / finished * 100) if finished else ON_TRACK
+            vals_ = kpi_values(now)
+            rate = KPIS["on_time_rate"].status(vals_["on_time_rate"]) \
+                if vals_["on_time_rate"] is not None else ON_TRACK
             serious = len(overdue) >= 3 or (len(overdue) and overdue["delay_days"].max() > 7)
             level = ACT if serious or rate == ACT else \
                 (WATCH if len(overdue) or rate == WATCH else ON_TRACK)
@@ -678,11 +702,14 @@ def insights(data: OperationsData, f: Filters) -> list[Insight]:
     # 9. Spare capacity
     vals = kpi_values(now)
     if vals["utilization"] is not None:
+        u = vals["utilization"]
+        note = (" There is little spare capacity." if u >= 85 else
+                " There is room for more output." if u < 50 else "")
         out.append(Insight(
-            ON_TRACK, "Capacity",
-            f"The selected mixers were running batches for {vals['utilization']:.1f}% of their "
-            f"available time ({now['running_h']:.0f} of "
-            f"{now['calendar_h'] - now['downtime_h']:,.0f} h)."))
+            WATCH if u >= 85 else ON_TRACK, "Capacity",
+            f"The selected mixers were running batches {u:.0f}% of their available planned "
+            f"time ({now['running_h']:,.0f} of {now['scheduled_h'] - now['downtime_h']:,.0f} h)."
+            + note))
 
     # 10. Data completeness
     gaps = []
