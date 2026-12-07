@@ -237,7 +237,7 @@ def test_other_schema_version_is_refused(tmp_path):
     db = Database(url)
     with db.begin() as c:
         c.execute(text("UPDATE schema_version SET version = 1"))
-    with pytest.raises(DatabaseError, match="version 1"):
+    with pytest.raises(DatabaseError, match="format 1"):
         Database(url)
 
 

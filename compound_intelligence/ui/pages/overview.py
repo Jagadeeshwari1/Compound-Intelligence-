@@ -6,6 +6,7 @@ compound_intelligence.overview from the database; nothing on this page is typed 
 """
 from __future__ import annotations
 
+import pandas as pd
 import streamlit as st
 
 from compound_intelligence.alerts.data import load_plant_data
@@ -30,7 +31,7 @@ ICONS = {"Production": "🏭", "Quality": "🧪", "Efficiency": "⚙️", "Inven
 TILE_CSS = """
 <style>
 .ci-tile { border:1px solid var(--ci-line); border-radius:10px; padding:.8rem .95rem .6rem;
-  background:#fff; min-height:250px; }
+  background:#fff; min-height:250px; height:100%; }
 .ci-tile.act { border-top:4px solid #dc3c3d; } .ci-tile.watch { border-top:4px solid #fbb315; }
 .ci-tile.good { border-top:4px solid #0aac23; } .ci-tile.none { border-top:4px solid #c9d2dc; }
 .ci-tile .area { font-weight:650; color:var(--ci-ink); font-size:1rem; }
@@ -50,6 +51,12 @@ def _data(url: str, version: tuple, models: tuple):  # noqa: ARG001 (cache key)
     return ops.load_operations_data(db), load_plant_data(db)
 
 
+@st.cache_data(show_spinner=False, max_entries=32)
+def _build(url: str, version: tuple, models: tuple, f, alerts: pd.DataFrame):  # noqa: ARG001
+    od, plant = _data(url, version, models)
+    return ex.build(od, plant, alerts, f)
+
+
 def _open_area(area: str) -> None:
     st.session_state["ov_area"] = area
 
@@ -60,12 +67,13 @@ def tile(area: ex.Area) -> str:
     if area.status in (ACT, WATCH) and k.status != area.status:
         d = next((r for r in area.kpis if r.status == area.status), None)
         if d:
-            driver = f"<div class='txt'><b>Driven by</b> {d.label.lower()}: {d.value_text}</div>"
+            driver = (f"<div class='txt'><b>Driven by</b> {ui.esc(d.label.lower())}: "
+                      f"{ui.esc(d.value_text)}</div>")
     return (f"<div class='ci-tile {TILE_CLASS.get(area.status, 'none')}'>"
             f"<div class='area'>{ICONS[area.name]} {area.name}</div>"
             f"<div style='margin:.3rem 0'>{ui.badge(area.status)}</div>"
-            f"<div class='lbl'>{k.label}</div><div class='val'>{k.value_text}</div>"
-            f"{driver}<div class='txt'>{area.sentence}</div></div>")
+            f"<div class='lbl'>{ui.esc(k.label)}</div><div class='val'>{ui.esc(k.value_text)}"
+            f"</div>{driver}<div class='txt'>{ui.esc(area.sentence)}</div></div>")
 
 
 def tiles(ov: ex.Overview) -> None:
@@ -75,7 +83,7 @@ def tiles(ov: ex.Overview) -> None:
         for col, area in zip(cols, row, strict=False):
             with col:
                 st.markdown(tile(area), unsafe_allow_html=True)
-                st.button("See the records", key=f"ov_btn_{area.name}", on_click=_open_area,
+                st.button("Details", key=f"ov_btn_{area.name}", on_click=_open_area,
                           args=(area.name,), width="stretch")
         st.write("")
 
@@ -85,7 +93,7 @@ def headline(ov: ex.Overview) -> None:
     with left:
         worst = ACT if ov.needs_action else WATCH if any(a.status == WATCH for a in ov.areas) \
             else "On track"
-        st.markdown(f"{ui.badge(worst)}<div class='ci-headline'>{ov.headline}</div>",
+        st.markdown(f"{ui.badge(worst)}<div class='ci-headline'>{ui.esc(ov.headline)}</div>",
                     unsafe_allow_html=True)
         st.caption(f"Period: {global_filters.describe(ov.filters)}. Data up to "
                    f"{ov.as_of:%d %b %Y %H:%M}. Inventory, overdue maintenance and alerts "
@@ -95,7 +103,7 @@ def headline(ov: ex.Overview) -> None:
         if not ov.attention:
             st.markdown("Nothing needs immediate action.")
         for status, area, text in ov.attention[:6]:
-            st.markdown(f"{ui.badge(status)} &nbsp;**{area}.** {text}",
+            st.markdown(f"{ui.badge(status)} &nbsp;**{ui.esc(area)}.** {ui.esc(text)}",
                         unsafe_allow_html=True)
         if len(ov.attention) > 6:
             st.caption(f"{len(ov.attention) - 6} more in the report below.")
@@ -111,7 +119,7 @@ def drill(ov: ex.Overview, od, plant, alerts) -> None:
         name = c1.selectbox("Look behind the numbers for", names, key="ov_area")
         area = ov.area[name]
         c2.markdown(f"<div style='padding-top:1.9rem'>{ui.badge(area.status)} &nbsp;"
-                    f"{area.scope}</div>", unsafe_allow_html=True)
+                    f"{ui.esc(area.scope)}</div>", unsafe_allow_html=True)
         ui.kpi_cards(area.kpis, per_row=4, snapshot_keys=SNAPSHOT)
         for i, (title, df) in enumerate(ex.records(name, od, plant, alerts, ov.filters)):
             st.markdown(f"**{title}** ({len(df):,})")
@@ -202,8 +210,7 @@ def render() -> None:
         st.warning("No batches for the selected compounds. Clear the compound filter.")
         return
     alerts = alert_store.list_alerts(db)
-    ov = ex.build(od, plant, alerts, f)
-    ui.illustrative_notice()
+    ov = _build(db.url, version, models, f, alerts)
     headline(ov)
     st.write("")
     tiles(ov)

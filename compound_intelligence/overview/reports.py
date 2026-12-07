@@ -68,7 +68,8 @@ def executive_workbook(ov: Overview, records: dict[str, list[tuple[str, pd.DataF
                           "Value": [f"{config.APP_NAME} executive overview", filters_text(ov),
                                     f"{ov.as_of:%d %b %Y %H:%M}" if ov.as_of is not None
                                     else "—", f"{ov.generated_at:%d %b %Y %H:%M}",
-                                    ov.headline, config.ILLUSTRATIVE_NOTICE]})
+                                    ov.headline,
+                                    f"{config.DISCLAIMER_TITLE}. {config.DISCLAIMER}"]})
     attention = pd.DataFrame(ov.attention, columns=["Status", "Area", "What"])
     buf = io.BytesIO()
     used: set[str] = set()

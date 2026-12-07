@@ -72,12 +72,13 @@ def insight_panel(items: list[ops.Insight]) -> None:
             st.caption("Not enough data in this selection to say anything reliable.")
             return
         for it in items[:6]:
-            st.markdown(f"{badge(it.level)} &nbsp;**{it.topic}.** {it.text}",
+            st.markdown(f"{badge(it.level)} &nbsp;**{ui.esc(it.topic)}.** {ui.esc(it.text)}",
                         unsafe_allow_html=True)
         if len(items) > 6:
             with st.expander(f"{len(items) - 6} more"):
                 for it in items[6:]:
-                    st.markdown(f"{badge(it.level)} &nbsp;**{it.topic}.** {it.text}",
+                    st.markdown(f"{badge(it.level)} &nbsp;**{ui.esc(it.topic)}.** "
+                                f"{ui.esc(it.text)}",
                                 unsafe_allow_html=True)
         st.caption("Every statement is calculated from the data in the current selection. "
                    "Status: ■ act now · ▲ watch · ● on track.")
@@ -299,7 +300,6 @@ def tab_orders(data, f) -> None:
 def render() -> None:
     ui.page_header("Operations", "Are we producing what was ordered, on time? Where are the "
                    "delays, slow mixers and downtime?")
-    ui.illustrative_notice()
     db = ui.get_db()
     data = _load(db.url, repositories.data_version(db))
     if data.empty:

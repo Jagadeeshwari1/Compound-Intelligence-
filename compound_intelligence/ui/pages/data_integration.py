@@ -1,10 +1,12 @@
 """Data Integration: connected datasets, relationship health and batch traceability."""
 from __future__ import annotations
 
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from compound_intelligence.data import integration, reporting
+from compound_intelligence.db import repositories
 
 from .. import components as ui
 
@@ -37,8 +39,38 @@ def _overview_labels(df):
     return df.rename(columns=out)
 
 
+@st.cache_data(show_spinner="Loading connected data…", max_entries=8)
+def _read(url: str, version: tuple, table: str) -> pd.DataFrame:  # noqa: ARG001 (cache key)
+    return ui.get_db().read_df(table)
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _health_table(url: str, version: tuple) -> pd.DataFrame:  # noqa: ARG001 (cache key)
+    return integration.relationship_health(ui.get_db())
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _csv(df: pd.DataFrame) -> bytes:
+    return reporting.dataframe_csv(df)
+
+
+SHOW_ROWS = 2000   # rows shown on screen; downloads always contain everything
+
+
+def _version(db) -> tuple:
+    return repositories.data_version(db)
+
+
+def _shown(df: pd.DataFrame, what: str) -> pd.DataFrame:
+    if len(df) > SHOW_ROWS:
+        st.caption(f"Showing the first {SHOW_ROWS:,} of {len(df):,} {what}. Narrow the list "
+                   "with the filters, or download the full list.")
+        return df.head(SHOW_ROWS)
+    return df
+
+
 def _health(db) -> None:
-    health = integration.relationship_health(db)
+    health = _health_table(db.url, _version(db))
     if health["Records"].sum() == 0:
         st.info("Load data to see how the datasets connect.")
         return
@@ -60,7 +92,7 @@ def _health(db) -> None:
 
 
 def _overview(db) -> None:
-    df = db.read_df("integrated_batch_overview")
+    df = _read(db.url, _version(db), "integrated_batch_overview")
     if df.empty or "compound_code" not in df:
         st.info("No production batches are loaded yet.")
         return
@@ -87,13 +119,13 @@ def _overview(db) -> None:
                  ("Lab tests", f"{int(view['lab_test_count'].sum()):,}", ""),
                  ("Material used", f"{view['material_used_kg'].sum():,.0f} kg", "")])
     st.write("")
-    ui.show_table(_overview_labels(view), height=460)
-    st.download_button("Download batch overview (CSV)", reporting.dataframe_csv(view),
+    ui.show_table(_overview_labels(_shown(view, "batches")), height=460)
+    st.download_button("Download batch overview (CSV)", _csv(view),
                        file_name="integrated_batch_overview.csv", mime="text/csv", key="dl_ov")
 
 
 def _detail(db, table, caption, fname, key):
-    df = db.read_df(table)
+    df = _read(db.url, _version(db), table)
     if df.empty or len(df.columns) <= 3:
         st.info("Nothing loaded yet.")
         return
@@ -101,8 +133,8 @@ def _detail(db, table, caption, fname, key):
     search = st.text_input("Filter by batch", key=f"{key}_search", placeholder="e.g. B-2025-00012")
     if search:
         df = df[df["batch_id"].fillna("").str.contains(search.strip(), case=False, regex=False)]
-    ui.show_table(ui.friendly_columns(df), height=460)
-    st.download_button("Download (CSV)", reporting.dataframe_csv(df), file_name=fname,
+    ui.show_table(ui.friendly_columns(_shown(df, "rows")), height=460)
+    st.download_button("Download (CSV)", _csv(df), file_name=fname,
                        mime="text/csv", key=f"dl_{key}")
 
 
@@ -118,7 +150,7 @@ def _lookup(db) -> None:
                    "loaded, or it may be held for review (see Data Cleaning).")
         return
     b = trace["batch"].iloc[0]
-    st.markdown(f"### {b['batch_id']}  {ui.status_badge(b['dq_status'])}",
+    st.markdown(f"### {ui.esc(b['batch_id'])}  {ui.status_badge(b['dq_status'])}",
                 unsafe_allow_html=True)
     if b["needs_review"]:
         st.warning(f"Flagged for review: {b['dq_notes']}")
@@ -141,12 +173,13 @@ def _lookup(db) -> None:
 def render() -> None:
     ui.page_header("Data Integration", "Clean datasets connected through batch, order, "
                    "formulation, machine and material lot identifiers.")
-    ui.illustrative_notice()
     db = ui.get_db()
     c1, _ = st.columns([1, 3])
     if c1.button("Refresh connected data", key="rebuild"):
         with st.spinner("Connecting datasets"):
             counts = ui.get_pipeline().rebuild_integration()
+        _read.clear()
+        _health_table.clear()
         st.success("Updated: " + ", ".join(f"{v:,} {k.replace('integrated_', '').replace('_', ' ')}"
                                            f" rows" for k, v in counts.items()))
     tabs = st.tabs(["Relationship health", "Batch overview", "Lab results with batch details",

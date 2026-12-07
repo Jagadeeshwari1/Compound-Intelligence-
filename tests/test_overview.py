@@ -214,7 +214,7 @@ def test_executive_report_matches_the_screen(plant_db):
     fpy = rows[rows["KPI"] == "First-pass yield"].iloc[0]
     assert fpy["Value"] == kpi(ov, "first_pass_yield").value_text
     about = {r[0]: r[1] for r in wb["About"].iter_rows(min_row=2, values_only=True)}
-    assert about["Overall"] == ov.headline and "illustrative" in about["Notice"]
+    assert about["Overall"] == ov.headline and "synthetic data" in about["Notice"]
 
 
 def test_report_cells_cannot_inject_formulas(plant_db):

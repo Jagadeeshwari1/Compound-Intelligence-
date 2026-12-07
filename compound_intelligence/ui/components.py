@@ -1,6 +1,8 @@
 """Shared UI helpers: styling, cached services, consistent tables, charts and messages."""
 from __future__ import annotations
 
+import html
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -45,6 +47,21 @@ section[data-testid="stSidebar"] { background:#f6f8fb; }
 section[data-testid="stSidebar"] .ci-brand { font-weight:700; font-size:1.15rem; color:var(--ci-navy); }
 section[data-testid="stSidebar"] .ci-brand-sub { color:var(--ci-muted); font-size:.8rem; margin-bottom:.6rem; }
 div[data-testid="stMetricValue"] { font-size: 1.55rem; }
+/* responsive: rows of cards or tiles wrap to two per row on tablets, one on phones */
+@media (max-width: 1100px) {
+  div[data-testid="stHorizontalBlock"]:has(.ci-card),
+  div[data-testid="stHorizontalBlock"]:has(.ci-tile) { flex-wrap: wrap; gap: .75rem; }
+  div[data-testid="stHorizontalBlock"]:has(.ci-card) > div[data-testid="stColumn"],
+  div[data-testid="stHorizontalBlock"]:has(.ci-tile) > div[data-testid="stColumn"] {
+    flex: 1 1 calc(50% - .75rem) !important; min-width: calc(50% - .75rem) !important; }
+}
+@media (max-width: 640px) {
+  div[data-testid="stHorizontalBlock"]:has(.ci-card) > div[data-testid="stColumn"],
+  div[data-testid="stHorizontalBlock"]:has(.ci-tile) > div[data-testid="stColumn"] {
+    flex: 1 1 100% !important; min-width: 100% !important; }
+  .ci-header h1 { font-size: 1.5rem; }
+}
+.ci-tile, .ci-card { overflow-wrap: normal; word-break: normal; hyphens: manual; }
 table.ci-facts { width:100%; border-collapse:collapse; font-size:.9rem; margin:.1rem 0 .8rem 0; }
 table.ci-facts td { border-bottom:1px solid var(--ci-line); padding:.32rem .4rem;
   vertical-align:top; }
@@ -56,6 +73,22 @@ table.ci-facts td:first-child { color:var(--ci-muted); width:42%; }
 @st.cache_resource(show_spinner=False)
 def get_db() -> Database:
     return Database()
+
+
+DB_PROBLEM_TITLE = {
+    "old_version": "This database was made by an older version of the app",
+    "unreadable": "The database file cannot be opened",
+    "unwritable": "The database cannot be written",
+}
+
+
+def database_problem(exc: Exception) -> None:
+    """A plain explanation of a database problem, instead of a technical error."""
+    kind = getattr(exc, "kind", "other")
+    st.error(f"**{DB_PROBLEM_TITLE.get(kind, 'The database is not available')}.** "
+             f"{str(exc).rstrip('.')}.")
+    st.caption("Nothing has been changed. Ask whoever runs this demo to rebuild the database; "
+               "it takes about three minutes.")
 
 
 def get_pipeline() -> Pipeline:
@@ -72,13 +105,27 @@ def page_header(title: str, description: str) -> None:
 
 
 def illustrative_notice() -> None:
-    st.markdown(f'<div class="ci-notice">ⓘ {config.ILLUSTRATIVE_NOTICE}</div>',
+    st.markdown(f'<div class="ci-notice"><b>ⓘ {config.DISCLAIMER_TITLE}.</b> '
+                f'{config.DISCLAIMER}</div>',
                 unsafe_allow_html=True)
 
 
-def card(label: str, value, sub: str = "") -> str:
-    return (f'<div class="ci-card"><div class="lbl">{label}</div><div class="val">{value}</div>'
-            f'<div class="sub">{sub}</div></div>')
+class Safe(str):
+    """HTML built by the app itself (badges, layout). Everything else is escaped."""
+
+
+def esc(value) -> str:
+    """Escape a value for HTML unless it is a trusted fragment (Safe). Data from files
+    (identifiers, names, file names, notes) always goes through here before it is shown in
+    a card, badge or sentence rendered as HTML."""
+    if isinstance(value, Safe):
+        return value
+    return html.escape("" if value is None else str(value))
+
+
+def card(label: str, value, sub="") -> str:
+    return (f'<div class="ci-card"><div class="lbl">{esc(label)}</div>'
+            f'<div class="val">{esc(value)}</div><div class="sub">{esc(sub)}</div></div>')
 
 
 def card_row(cards: list[tuple[str, object, str]]) -> None:
@@ -97,7 +144,7 @@ def status_badge(status: str | None) -> str:
         cls = "bad"
     else:
         cls = "neutral"
-    return f'<span class="ci-badge {cls}">{status or "Not loaded"}</span>'
+    return Safe(f'<span class="ci-badge {cls}">{esc(status or "Not loaded")}</span>')
 
 
 def show_table(df: pd.DataFrame, height: int | str = "auto", **kw) -> None:
@@ -207,10 +254,10 @@ STATUS_BADGE = {"On track": "good", "Watch": "warn", "Act now": "bad", "No data"
 STATUS_ICON = {"On track": "●", "Watch": "▲", "Act now": "■", "No data": "○"}
 
 
-def badge(status: str) -> str:
+def badge(status: str) -> Safe:
     """Status badge used on every page: colour plus icon plus words, never colour alone."""
-    return (f'<span class="ci-badge {STATUS_BADGE.get(status, "neutral")}">'
-            f'{STATUS_ICON.get(status, "")} {status}</span>')
+    return Safe(f'<span class="ci-badge {STATUS_BADGE.get(status, "neutral")}">'
+                f'{STATUS_ICON.get(status, "")} {esc(status)}</span>')
 
 
 def kpi_card_html(k, snapshot: bool = False) -> str:
@@ -221,12 +268,12 @@ def kpi_card_html(k, snapshot: bool = False) -> str:
         sub = "status now (latest data)"
     else:
         sub = k.change_text
-    note = f'<div class="sub" style="margin-top:.25rem">{k.note}</div>' \
+    note = f'<div class="sub" style="margin-top:.25rem">{esc(k.note)}</div>' \
         if k.note and k.value is not None else ""
-    return (f'<div class="ci-card"><div class="lbl">{k.label}</div>'
-            f'<div class="val">{k.value_text}</div>'
+    return (f'<div class="ci-card"><div class="lbl">{esc(k.label)}</div>'
+            f'<div class="val">{esc(k.value_text)}</div>'
             f'<div style="margin:.2rem 0">{badge(k.status)}</div>'
-            f'<div class="sub">{sub}</div>{note}</div>')
+            f'<div class="sub">{esc(sub)}</div>{note}</div>')
 
 
 def kpi_cards(results, per_row: int = 4, snapshot_keys: set[str] | None = None) -> None:

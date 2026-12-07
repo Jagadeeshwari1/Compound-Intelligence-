@@ -17,7 +17,7 @@ DATA_UPLOAD = "⬆️  Data Upload"
 DATA_VALIDATION = "✅  Data Validation"
 DATA_CLEANING = "🧹  Data Cleaning"
 DATA_INTEGRATION = "🔗  Data Integration"
-PIPELINE = "📈  Pipeline Monitoring"
+PIPELINE = "📈  Data Loading Status"
 AUDIT = "📜  Audit Trail & Admin"
 
 DECISIONS = [OVERVIEW, OPERATIONS, PREDICTIONS, ALERTS, KPI_DEFINITIONS]

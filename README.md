@@ -4,13 +4,22 @@ A manufacturing intelligence and decision-support application for a **fictional*
 compounding manufacturer, built in Python (Streamlit, pandas, SQLAlchemy/SQLite, Plotly,
 scikit-learn, pytest).
 
-**Build status:** Phase 1 (data foundation) and Phase 2 (Operations dashboard) are done,
-on top of the restructured package, the extended schema (12 datasets + app tables) and
-synthetic data with documented relationships and two planted problems. Quality,
-traceability, alerts and prediction come next.
+**Build status:** all seven phases are done:
+1. data foundation;
+2. Operations dashboard;
+3. realistic plant volume;
+4. predictive models;
+5. alerts;
+6. Executive overview and integration;
+7. quality assurance.
 
-> **Illustrative data only.** All datasets, identifiers, measurement limits and specifications
-> are synthetic. They are not actual TCM data or approved rubber specifications.
+See [`docs/QA_REPORT.md`](docs/QA_REPORT.md) for the last review and
+[`docs/DEMO_GUIDE.md`](docs/DEMO_GUIDE.md) for presenting it.
+
+> **Prototype with synthetic data.** Every batch, measurement, specification, KPI, alert and
+> prediction is invented by a data generator for demonstration. None of it is real TCM data,
+> an approved rubber specification or a basis for real decisions. The app says so at the top
+> of every page and in every report.
 >
 > **Decision support only.** The application never approves or rejects batches, changes machine
 > settings, schedules or purchasing. It flags records for review by an authorized person.
@@ -64,6 +73,7 @@ python scripts/generate_sample_data.py            # only regenerate data/sample/
 python scripts/load_sample_data.py --reset        # only reload the sample files
 python scripts/train_models.py                    # retrain the predictive models (~15 s)
 python scripts/run_alert_checks.py                # run every alert rule (~10 s)
+python scripts/check_demo.py                      # is the demo ready? (PASS / FAIL per check)
 python scripts/reset_demo.py --no-train           # rebuild without training the models
 python scripts/generate_data_dictionary.py        # refresh docs/DATA_DICTIONARY.md
 python -m pytest                                  # run the automated tests
@@ -88,7 +98,7 @@ ruff check .                                      # lint
 | **Data Validation** | Per import: counts, errors / warnings / info, filterable issue list, chart, every record with its status, and **Excel / CSV reports** |
 | **Data Cleaning** | Change log (every value changed), records **held for review** with a review form, clean data browser, plain-language cleaning rules |
 | **Data Integration** | Relationship health, one-row-per-batch overview, lab results with batch details, material traceability, batch lookup |
-| **Pipeline Monitoring** | Records uploaded / processed / valid / flagged / held, warnings, last processing time, status, quality by dataset, import history |
+| **Data Loading Status** | Records uploaded / processed / valid / flagged / held, warnings, last processing time, status, quality by dataset, import history |
 | **Audit Trail & Admin** | Every operation with who and when; guarded demo reset |
 
 Loading order (the app blocks a dataset until the datasets it refers to are loaded):
@@ -346,7 +356,7 @@ compound_intelligence/
     global_filters.py          shared period and compound filters
     pages/                     one module per sidebar page (operations.py is the dashboard)
 scripts/                       reset demo, generate / load sample data, data dictionary
-tests/                         pytest suite (307 tests)
+tests/                         pytest suite (321 tests)
 docs/                          design, data dictionary
 ```
 
@@ -358,7 +368,7 @@ A module may import only from its own layer or a lower one.
 
 ## 7. Tests
 
-`python -m pytest` runs 307 tests (about 3 minutes); coverage of the non-UI code is 96%.
+`python -m pytest` runs 321 tests (about 5 minutes); coverage of the non-UI code is 96%.
 
 | Area | File |
 |---|---|
@@ -375,6 +385,7 @@ A module may import only from its own layer or a lower one.
 | Predictive models: no outcome or after-the-fact inputs, backward-looking features, first results only, time split and folds, unseen and missing inputs, baselines, prediction ranges, persistence and tamper detection, the risk evidence gate, anomaly detection of the planted drift, wording, the Predictions page | `test_ml.py` |
 | Alerts: rules find the planted problems, grouping and explaining-away, usable-stock arithmetic, required fields on every alert, model rules only with evaluated models, no duplicates on re-run, closed alerts stay closed, permissions, full history, wording, the Alerts page | `test_alerts.py` |
 | Executive overview: one definition per KPI, area status rule, figures equal to the Operations functions and the alert rules, independent recalculation of quality, period vs status scope, compound filter, drill-down counts equal the KPIs, figures change with the data, report matches the screen and resists formula injection, navigation, drill-down to filtered alerts, global filters shared across pages | `test_overview.py` |
+| Quality review regressions: identifiers with HTML or odd characters held, data escaped in every HTML card, uploaded file names escaped, damaged and old databases explained (menu still works), connections closed, no impossible estimates for typed-in values, physical input limits, one pass for Operations figures, disclaimer on every page and in reports, no technical jargon on the main screens | `test_qa.py` |
 | Layer order of imports | `test_architecture.py` |
 | Every UI page renders (empty and loaded) from both menus with exactly one page selected; Operations filters, empty selection, reset and global filters kept across pages | `test_app_pages.py` |
 
@@ -391,8 +402,8 @@ A module may import only from its own layer or a lower one.
 - Downloadable Excel and CSV validation reports, change logs, clean and integrated data.
 - Monitoring of volumes, quality, status and import history.
 
-- App tables for users, alerts, issues, models and predictions, with database constraints
-  (the screens that use them come in steps 5–9).
+- App tables for users, alerts and their history, models and predictions, with database
+  constraints.
 - One-command demo rebuild with planted, documented scenarios.
 
 ### Not yet done (later steps, or limitations of the prototype)
@@ -408,6 +419,9 @@ A module may import only from its own layer or a lower one.
   overview, and alerts show the batches behind a lot or mixer problem; a full forward and
   backward trace screen is not built.
 - **Reports are Excel and CSV**, not PDF.
+- **The first visit to each page after starting the app is slow** (up to about 10 seconds on
+  the 20,000-batch demo) while results are cached; later visits take about 0.5–2 seconds.
+  Click through the pages once before presenting.
 - **Alerts are checked on demand** (button, script or demo rebuild), not on a schedule, and
   people are not notified by email or chat.
 - **Models are retrained by hand** (button or script), never automatically, and the quality-

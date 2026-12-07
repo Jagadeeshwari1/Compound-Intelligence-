@@ -21,7 +21,6 @@ ACTION_LABELS = {
 def render() -> None:
     ui.page_header("Audit Trail & Admin", "A permanent record of every file received, check run, "
                    "review and change.")
-    ui.illustrative_notice()
     db = ui.get_db()
     log = db.read_df("audit_log", order_by="-audit_id")
     if log.empty:

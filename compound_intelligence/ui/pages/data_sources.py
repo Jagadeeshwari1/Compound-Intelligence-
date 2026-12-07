@@ -59,7 +59,6 @@ def _go_upload(key: str) -> None:
 def render() -> None:
     ui.page_header("Data Sources", "The datasets this platform brings together, and where "
                    "each one stands.")
-    ui.illustrative_notice()
     db = ui.get_db()
     loaded = db.loaded_datasets()
     hist = db.import_history_df()

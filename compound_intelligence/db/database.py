@@ -45,7 +45,12 @@ from compound_intelligence.db.app_tables import build_app_tables
 
 
 class DatabaseError(Exception):
-    """A database problem, with a message suitable for users."""
+    """A database problem, with a message suitable for users. ``kind`` says what went wrong
+    (old_version, unreadable, unwritable, other) so the app can say what to do."""
+
+    def __init__(self, message: str, kind: str = "other"):
+        super().__init__(message)
+        self.kind = kind
 
 
 _TYPE_MAP = {"id": String(64), "text": String(255), "category": String(64), "unit": String(16),
@@ -82,12 +87,26 @@ class Database:
         try:
             migrations.check(self.engine)
         except migrations.SchemaVersionError as exc:
-            raise DatabaseError(str(exc)) from exc
+            self.engine.dispose()
+            raise DatabaseError(str(exc), kind="old_version") from exc
+        except SQLAlchemyError as exc:
+            self.engine.dispose()
+            raise DatabaseError(
+                "It may be damaged or not a Compound Intelligence database. Rebuild the demo "
+                "database with "
+                "'python scripts/reset_demo.py'.", kind="unreadable") from exc
         try:
             self.metadata.create_all(self.engine)
             migrations.record(self.engine, self.schema_version)
         except SQLAlchemyError as exc:
-            raise DatabaseError(f"Could not create the database tables: {exc}") from exc
+            self.engine.dispose()
+            raise DatabaseError("The database tables could not be created. Check that the "
+                                "storage folder is writable.", kind="unwritable") from exc
+
+    def close(self) -> None:
+        """Release the database connections (the app keeps one Database open; scripts and
+        tests should close theirs)."""
+        self.engine.dispose()
 
     # ------------------------------------------------------------------ schema
     def _build_schema(self) -> None:

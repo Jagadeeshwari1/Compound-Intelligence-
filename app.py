@@ -28,7 +28,7 @@ from compound_intelligence.ui.pages import (
 )
 
 st.set_page_config(page_title=config.APP_NAME, page_icon="🧪",
-                   layout="wide", initial_sidebar_state="expanded")
+                   layout="wide", initial_sidebar_state="auto")
 ui.inject_css()
 
 PAGES = {
@@ -75,11 +75,12 @@ with st.sidebar:
         except DatabaseError:
             pass
         st.divider()
-    st.caption(config.ILLUSTRATIVE_NOTICE)
+    st.caption(f"**{config.DISCLAIMER_TITLE}.** All data is invented for demonstration.")
     st.caption("Decision support only: this tool never approves or rejects batches or changes "
                "production. Records flagged here need review by an authorized person.")
 
+ui.illustrative_notice()        # the synthetic-data disclaimer, on every page
 try:
     PAGES[page].render()
 except DatabaseError as exc:
-    st.error(f"The database could not be reached: {exc}. Please contact your administrator.")
+    ui.database_problem(exc)
