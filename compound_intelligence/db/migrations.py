@@ -13,11 +13,13 @@ from datetime import datetime
 from sqlalchemy import Column, DateTime, Integer, MetaData, String, Table, inspect, select
 from sqlalchemy.engine import Engine
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 HISTORY = {
     1: "Phase 1: seven datasets, raw / validated / clean layers, governance tables",
     2: "Compound, customer, material, spec-limit and maintenance datasets; app tables for "
        "users, alerts, issues, models and predictions",
+    3: "Alerts with categories, team assignment and review history (alert_events); "
+       "the unused issues tables are folded into alerts.",
 }
 
 

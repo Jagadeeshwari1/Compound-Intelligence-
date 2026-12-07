@@ -10,6 +10,7 @@ from compound_intelligence.core import config
 from compound_intelligence.db.database import DatabaseError
 from compound_intelligence.ui import components as ui
 from compound_intelligence.ui.pages import (
+    alerts,
     audit_admin,
     data_cleaning,
     data_integration,
@@ -30,6 +31,7 @@ PAGES = {
     "🏠  Home": home,
     "🏭  Operations": operations,
     "🔮  Predictions": predictions,
+    "🚨  Alerts": alerts,
     "🗂️  Data Sources": data_sources,
     "⬆️  Data Upload": data_upload,
     "✅  Data Validation": data_validation,

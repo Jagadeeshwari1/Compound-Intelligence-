@@ -121,3 +121,36 @@ def spec_limits(db: Database) -> pd.DataFrame:
                   t.c.upper_limit, t.c.unit, t.c.effective_from, t.c.effective_to)
     with db.connect() as conn:
         return _typed(pd.read_sql(stmt, conn))
+
+
+# ------------------------------------------------------------------------- inventory
+
+def materials(db: Database) -> pd.DataFrame:
+    t = db.clean["materials"]
+    stmt = select(t.c.material_code, t.c.material_name, t.c.material_category,
+                  t.c.reorder_point_kg, t.c.lead_time_days, t.c.shelf_life_days)
+    with db.connect() as conn:
+        return pd.read_sql(stmt.order_by(t.c.material_code), conn)
+
+
+def inventory_lots(db: Database) -> pd.DataFrame:
+    t = db.clean["inventory_lots"]
+    stmt = select(t.c.lot_id, t.c.material_code, t.c.material_name, t.c.material_category,
+                  t.c.supplier_code, t.c.received_date, t.c.expiry_date,
+                  t.c.quantity_received, t.c.quantity_on_hand, t.c.storage_location,
+                  t.c.qc_status, t.c.needs_review)
+    with db.connect() as conn:
+        df = pd.read_sql(stmt, conn)
+    for col in ("received_date", "expiry_date"):
+        df[col] = pd.to_datetime(df[col], errors="coerce")
+    return df
+
+
+def material_consumption(db: Database) -> pd.DataFrame:
+    t = db.clean["material_consumption"]
+    stmt = select(t.c.consumption_id, t.c.batch_id, t.c.lot_id, t.c.material_code,
+                  t.c.quantity_used, t.c.recorded_at)
+    with db.connect() as conn:
+        df = pd.read_sql(stmt, conn)
+    df["recorded_at"] = pd.to_datetime(df["recorded_at"], errors="coerce")
+    return df

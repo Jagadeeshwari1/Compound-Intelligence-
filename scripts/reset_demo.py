@@ -8,6 +8,7 @@
 3. Loads every file through the full pipeline, in dependency order.
 4. Adds the fictional demo users.
 5. Trains the predictive models (skip with --no-train).
+6. Runs the alert checks.
 
 All data is synthetic and illustrative.
 """
@@ -18,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from compound_intelligence.alerts.engine import run_checks  # noqa: E402
 from compound_intelligence.core import config  # noqa: E402
 from compound_intelligence.data.pipeline import Pipeline  # noqa: E402
 from compound_intelligence.data.synthetic import seed_demo_users, write_csvs  # noqa: E402
@@ -71,6 +73,8 @@ def main() -> int:
     if not args.no_train:
         print("Training the predictive models…")
         train_all(db, log=lambda m: print("  " + m))
+    print("Running the alert checks…")
+    print("  " + run_checks(db, actor="reset_demo.py").message())
     print(f"Done in {time.perf_counter() - started:.0f} s. "
           f"See {Path(args.dir) / 'PLANTED_SCENARIOS.md'} for what the data contains.")
     return 0 if ok else 1

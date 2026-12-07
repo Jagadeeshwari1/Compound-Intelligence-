@@ -38,3 +38,17 @@ tightened from 1 June 2025 for CMP-105, CMP-113, CMP-115, CMP-118.
   70% low; 12 of them have a tensile test.
 - Expected path in the app: low-tensile out-of-spec alerts → traceability shows the shared lot →
   forward trace lists every batch that used it → issue for quality.
+
+## Scenario C: polychloroprene is running short
+
+- Deliveries of RM-CR-W (Polychloroprene W) in the last 30 days were short (just
+  enough for what was used), and 0 of the lots due in that period have not arrived
+  yet (received after the last production day). Its older unused lots are held in quarantine
+  after a supplier quality complaint.
+- On the last production day it has about 588 kg of released stock
+  against about 41 kg used per day: roughly 14.3 days of
+  cover, with a 40-day supplier lead time.
+- Stock of every other material follows consumption: older lots are nearly used up and recent
+  deliveries are still mostly full.
+- Expected path in the app: shortage alert for RM-CR-W → open orders that need it →
+  purchasing decides (the app does not order anything).
