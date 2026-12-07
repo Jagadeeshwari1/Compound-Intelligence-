@@ -19,14 +19,16 @@ def gen(request):
 
 
 def first_tests(g, test_type):
-    return [x for x in g.data.tables["lab_tests"]
-            if x.get("_batch") and not x["_retest"] and x["test_type"] == test_type]
+    """First tests of a type as generated (before injected problems rename fields)."""
+    rows = [x for x in g.data.tables["lab_tests"]
+            if x.get("_batch") and not x["_retest"] and x["_type"] == test_type]
+    return list({x["test_id"]: x for x in rows}.values())   # drop injected copies
 
 
 def spec_of(g, x):
     on = x["_batch"]["_start"].date()
     return g.spec_for(g.data.tables["spec_limits"], x["_batch"]["compound_code"],
-                      x["test_type"], on)
+                      x["_type"], on)
 
 
 # ---------------------------------------------------------------- property model
@@ -38,11 +40,14 @@ def test_hardness_follows_recipe(gen):
     assert statistics.correlation(cb, hard) > 0.6
 
 
-def test_tensile_rises_with_carbon_black(gen):
-    rows = [x for x in first_tests(gen, "Tensile Strength")
-            if x["batch_id"] not in gen.bad_batches]
-    cb = [x["_batch"]["_form"]["_recipe"]["carbon_black_phr"] for x in rows]
-    assert statistics.correlation(cb, [x["_value"] for x in rows]) > 0.2
+@pytest.mark.parametrize("test_type", ["Tensile Strength", "Mooney Viscosity",
+                                       "Elongation at Break", "Cure Time t90"])
+def test_other_properties_follow_the_model(gen, test_type):
+    """Measured results track the model's expected value for their recipe."""
+    rows = [x for x in first_tests(gen, test_type) if x["batch_id"] not in gen.bad_batches
+            and x["_batch"]["_drift"] == 0]
+    expected = [x["_batch"]["_form"]["_expected"][test_type] for x in rows]
+    assert statistics.correlation(expected, [x["_value"] for x in rows]) > 0.7
 
 
 def test_formulation_target_matches_its_recipe(gen):
@@ -111,11 +116,11 @@ def test_bad_lot_is_released_and_shared(gen):
 
 def test_bad_lot_explains_the_low_tensile_results(gen):
     rows = first_tests(gen, "Tensile Strength")
-    lot_rows = [x for x in rows if x["batch_id"] in gen.bad_batches]
+    lot_rows = [x for x in rows if x["_batch"]["batch_id"] in gen.bad_batches]
     low = [x for x in lot_rows if x["_value"] < spec_of(gen, x)["_lo"]]
     assert len(lot_rows) == gen.data.scenarios["B"]["batches"]   # every lot batch tested
     assert len(low) / len(lot_rows) >= 0.8
-    rest = [x for x in rows if x["batch_id"] not in gen.bad_batches]
+    rest = [x for x in rows if x["_batch"]["batch_id"] not in gen.bad_batches]
     rest_low = [x for x in rest if x["_value"] < spec_of(gen, x)["_lo"]]
     assert len(rest_low) / len(rest) < 0.05
 
@@ -126,8 +131,8 @@ def test_equipment_summary_derived_from_events(gen):
     injected = {i["record_key"] for i in gen.data.injected if i["dataset"] == "equipment"}
     events = {}
     for e in gen.data.tables["maintenance_events"]:
-        if "_end" in e:
-            events.setdefault(e["machine_id"], []).append(e)
+        if "_end" in e:   # group by the original machine: injection relabels one event
+            events.setdefault(e["_machine"], []).append(e)
     checked = 0
     for m in gen.data.tables["equipment"]:
         if m["machine_id"] in injected or m["machine_id"] not in events:

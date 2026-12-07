@@ -26,7 +26,7 @@ from pathlib import Path
 
 ILLUSTRATIVE_HEADER = "ILLUSTRATIVE SYNTHETIC DATA - not actual TCM data or approved specifications"
 
-# Reference "today" for the synthetic plant (end of the data window)
+# Fallback end of the data window; the generator uses the last production day instead
 DATA_TODAY = date(2025, 10, 15)
 DATA_START = date(2024, 12, 1)
 
@@ -101,7 +101,7 @@ SCENARIO_A_PM_INTERVAL = 45                   # days, so the next PM was due 202
 SCENARIO_A_DUE = SCENARIO_A_LAST_PM + timedelta(days=SCENARIO_A_PM_INTERVAL)
 SCENARIO_A_DRIFT_C_PER_WEEK = 2.0             # dump temperature creep after the due date
 SCENARIO_A_DRIFT_CAP_C = 14.0
-SCENARIO_A_HARDNESS_PER_C = 0.5               # Shore A per °C of drift (over-mixing/scorch)
+SCENARIO_A_HARDNESS_PER_C = 0.6               # Shore A per °C of drift (over-mixing/scorch)
 SCENARIO_A_MOONEY_PER_C = 0.6
 SCENARIO_B_WINDOW = (date(2025, 7, 1), date(2025, 10, 15))
 SCENARIO_B_TENSILE_DROP = 5.5                 # MPa
@@ -210,6 +210,7 @@ class Generator:
     def __init__(self, seed: int = 42):
         self.r = random.Random(seed)
         self.data = SyntheticData()
+        self.data_end = DATA_TODAY   # replaced by the last production day once batches exist
 
     # ------------------------------------------------------------------ helpers
     def note(self, dataset, key, issue, expected):
@@ -230,10 +231,10 @@ class Generator:
     def build(self) -> SyntheticData:
         compounds, formulations = self._compounds_and_formulations()
         equipment = self._equipment()
-        events = self._maintenance_events(equipment)
         lots, lots_by_mat = self._lots()
         orders, producing, counts = self._orders(compounds)
         batches = self._batches(producing, counts, formulations, equipment)
+        events = self._maintenance_events(equipment)   # up to the last production day
         cons = self._consumption(batches, lots, lots_by_mat)
         bad_lot, bad_batches = self._scenario_b_lot(cons)
         self.bad_lot, self.bad_batches = bad_lot, bad_batches
@@ -390,7 +391,8 @@ class Generator:
         events = []
 
         def add(machine, etype, start, hours, down, category="", desc=""):
-            events.append({"machine_id": machine["machine_id"], "event_type": etype,
+            events.append({"machine_id": machine["machine_id"], "_machine": machine["machine_id"],
+                           "event_type": etype,
                            "_start": start, "_end": start + timedelta(hours=hours),
                            "downtime_hours": _num(down, 1), "failure_category": category,
                            "technician_id": f"TECH-{r.randint(13, 24):02d}", "description": desc})
@@ -405,7 +407,7 @@ class Generator:
             interval = e["_interval"] if e["area"] in ("Mixing", "Finishing", "Laboratory") \
                 else 180
             day = DATA_START + timedelta(days=r.randint(0, interval - 1))
-            while day <= DATA_TODAY:
+            while day <= self.data_end:
                 if retired_from and day > retired_from:
                     break
                 if e["machine_id"] == SCENARIO_A_MIXER and day > SCENARIO_A_LAST_PM:
@@ -420,7 +422,7 @@ class Generator:
                 day = day + timedelta(days=interval + r.randint(-3, 3))
             if e["area"] in ("Mixing", "Finishing") and e["machine_id"] != SCENARIO_A_MIXER:
                 for _ in range(r.choices([0, 1, 2], [55, 35, 10])[0]):
-                    day = DATA_START + timedelta(days=r.randint(0, (DATA_TODAY - DATA_START).days))
+                    day = DATA_START + timedelta(days=r.randint(0, (self.data_end - DATA_START).days))
                     start = datetime.combine(day, datetime.min.time()) + timedelta(
                         hours=r.randint(0, 23))
                     hours = r.uniform(1, 12)
@@ -429,12 +431,14 @@ class Generator:
                     add(e, etype2, start, hours, hours * r.uniform(0.7, 1.0), cat,
                         f"{cat} fault repaired")
         mix02 = next(e for e in equipment if e["machine_id"] == SCENARIO_A_MIXER)
+        end = self.data_end
         for day, hours, desc in (
-                (date(2025, 9, 8), 1.5, "Dump temperature reading high; thermocouple cleaned"),
-                (date(2025, 9, 22), 2.0, "Temperature control unstable; cooling water flow "
-                                         "adjusted"),
-                (date(2025, 10, 6), 3.5, "Rotor cooling fault; temporary repair, full service "
-                                         "still outstanding")):
+                (end - timedelta(days=27), 1.5,
+                 "Dump temperature reading high; thermocouple cleaned"),
+                (end - timedelta(days=13), 2.0,
+                 "Temperature control unstable; cooling water flow adjusted"),
+                (end - timedelta(days=3), 3.5,
+                 "Rotor cooling fault; temporary repair, full service still outstanding")):
             add(mix02, "Breakdown", datetime.combine(day, datetime.min.time()) +
                 timedelta(hours=10), hours, hours, "Temperature Control", desc)
 
@@ -456,7 +460,7 @@ class Generator:
             e["last_maintenance_type"] = ("Corrective" if last and last["event_type"] in (
                 "Corrective", "Breakdown") else last["event_type"]) if last else ""
             nxt = (planned[-1]["_start"].date() + timedelta(days=e["_interval"])) if planned \
-                else DATA_TODAY + timedelta(days=30)
+                else self.data_end + timedelta(days=30)
             e["next_maintenance_due"] = _d(nxt)
             e["downtime_hours_ytd"] = _num(sum(float(ev["downtime_hours"]) for ev in evs
                                                if ev["_start"].year == 2025), 1)
@@ -510,7 +514,7 @@ class Generator:
                 "order_id": f"PO-2025-{n:04d}", "customer_code": f"CUST-{r.randint(1, 45):03d}",
                 "compound_code": comp["compound_code"],
                 "ordered_quantity": str(r.randint(4, 60) * 250), "quantity_unit": "kg",
-                "order_date": _d(od), "due_date": _d(od + timedelta(days=r.randint(14, 60))),
+                "order_date": _d(od), "due_date": _d(od + timedelta(days=r.randint(6, 40))),
                 "priority": r.choices(["High", "Normal", "Low"], [20, 65, 15])[0],
                 "order_status": "Completed", "_od": od, "_comp": comp,
             })
@@ -557,9 +561,15 @@ class Generator:
                     weeks = (start.date() - SCENARIO_A_DUE).days / 7
                     drift = min(SCENARIO_A_DRIFT_C_PER_WEEK * weeks, SCENARIO_A_DRIFT_CAP_C)
                     temp += drift
-                    mix_time += 0.12 * weeks
+                    mix_time += min(0.35 * weeks, 3.5)   # longer mixing to reach dispersion
                     energy_factor *= 1 + 0.02 * weeks
                 temp, mix_time = round(temp, 1), round(mix_time, 1)
+                # time on the mixer: loading + mixing + discharge, sometimes a wait for
+                # material or the downstream mill (right-skewed, like real cycle times)
+                cycle = 18 + 2.4 * mix_time + 0.02 * cap + r.gauss(0, 3)
+                if r.random() < 0.12:
+                    cycle += r.uniform(10, 40)
+                cycle = max(12.0, cycle)
                 batches.append({
                     "batch_id": f"B-2025-{bn:05d}", "order_id": o["order_id"],
                     "compound_code": comp["compound_code"],
@@ -567,7 +577,7 @@ class Generator:
                     "shift": "A" if 6 <= start.hour < 14 else "B" if 14 <= start.hour < 22 else "C",
                     "operator_id": f"OP-{r.randint(1, 40):03d}",
                     "start_time": _dt(start),
-                    "end_time": _dt(start + timedelta(minutes=r.randint(25, 90))),
+                    "end_time": _dt(start + timedelta(minutes=round(cycle))),
                     "batch_weight": _num(weight, 1), "weight_unit": "kg",
                     "dump_temperature": _num(temp, 1), "temperature_unit": "C",
                     "mix_time_min": _num(mix_time, 1),
@@ -579,12 +589,26 @@ class Generator:
                     "_start": start, "_form": form, "_temp": temp, "_weight": weight,
                     "_mixer": mixer, "_drift": drift,
                 })
-        last_batch_by_order = {}
+        # ordered quantities match what the batches make: completed orders within a few
+        # percent of their output, recent orders still in progress, unstarted orders open
+        self.data_end = max(b["_start"] for b in batches).date()
+        last_batch_by_order: dict[str, datetime] = {}
+        made: dict[str, float] = {}
         for b in batches:
             last_batch_by_order[b["order_id"]] = b["_start"]
+            made[b["order_id"]] = made.get(b["order_id"], 0.0) + b["_weight"]
         for o in producing:
             last = last_batch_by_order[o["order_id"]]
-            o["order_status"] = "In Progress" if last > datetime(2025, 10, 15) else "Completed"
+            if last.date() >= self.data_end - timedelta(days=21):
+                o["order_status"] = "In Progress"
+                qty = made[o["order_id"]] * r.uniform(1.3, 2.0)
+            else:
+                o["order_status"] = "Completed"
+                qty = made[o["order_id"]] * r.uniform(0.97, 1.05)
+            o["ordered_quantity"] = str(max(250, int(round(qty / 25) * 25)))
+        for o in self._orders_list:
+            if o["order_status"] == "Open":
+                o["ordered_quantity"] = str(r.randint(3, 10) * 225)
         return batches
 
     def _consumption(self, batches, lots, lots_by_mat):
@@ -695,6 +719,8 @@ class Generator:
         tn = 0
         retests = 0
         for b, k in zip(batches, plan, strict=True):
+            if k == 0 and b["batch_id"] in bad_batches:
+                k = 1                    # every batch from the off-grade lot gets tested
             if k == 0:
                 continue
             types = ["Hardness"] + r.sample(others, k - 1)
@@ -730,7 +756,7 @@ class Generator:
                     "result_unit": TEST_UNIT[t],
                     "instrument_id": r.choice(self.instruments[TEST_INSTRUMENT[t]])["machine_id"],
                     "technician_id": f"TECH-{r.randint(1, 12):02d}", "_batch": b,
-                    "_value": round(v, nd), "_retest": False,
+                    "_value": round(v, nd), "_retest": False, "_type": t,
                 }
                 lab.append(row)
                 # a failed first result is usually retested once (not counted in yield)
@@ -1201,11 +1227,11 @@ tightened from 1 June 2025 for {", ".join(data.scenarios["tightened_hardness_spe
 - Last preventive maintenance done: {a["last_pm"]:%d %b %Y}; next was due {a["pm_due"]:%d %b %Y}
   and never happened.
 - After the due date, its dump temperature creeps up about {SCENARIO_A_DRIFT_C_PER_WEEK} °C per
-  week (largest drift {a["max_drift_c"]} °C), mix time and energy rise, and hardness and Mooney
-  viscosity of everything it mixes drift high.
+  week (largest drift {a["max_drift_c"]} °C), mix time (so cycle time) and energy rise, and
+  hardness and Mooney viscosity of everything it mixes drift high.
 - {a["affected_batches"]} batches affected; {a["batches_with_out_of_spec_result"]} have at least one
   out-of-spec first result.
-- Three temperature-control breakdowns on {a["mixer"]} in September and October 2025.
+- Three temperature-control breakdowns on {a["mixer"]} in the last four weeks of data.
 - Expected path in the app: overdue maintenance → process drift → hardness drift and out-of-spec
   alerts → traceability shows the common mixer → issue for maintenance.
 

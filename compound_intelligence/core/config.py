@@ -12,7 +12,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 SAMPLE_DATA_DIR = PROJECT_ROOT / "data" / "sample"
 
 APP_NAME = "Compound Intelligence"
-APP_SUBTITLE = "Phase 1 · Data Foundation & Integration"
+APP_SUBTITLE = "Manufacturing decision support"
 ILLUSTRATIVE_NOTICE = (
     "All data, identifiers, limits and specifications shown here are synthetic and "
     "illustrative. They are not actual TCM data or approved rubber specifications."

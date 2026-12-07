@@ -1,47 +1,47 @@
 customer_code,customer_name,region,segment
-CUST-001,Maple Mounts,East,Automotive
-CUST-002,Westbrook Seals,Export,Automotive
-CUST-003,Granite Industrial,East,Automotive
-CUST-004,Granite Mounts,Export,Industrial
+CUST-001,Ridgeway Mounts,Export,Industrial
+CUST-002,Ironwood Mounts,South,Industrial
+CUST-003,Ironwood Seals,North,Industrial
+CUST-004,Prairie Hose Co.,West,Construction
 CUST-005,Westbrook Hose Co.,East,Industrial
-CUST-006,Westbrook Mounts,North,Industrial
-CUST-007,Lakeside Hose Co.,South,Automotive
-CUST-008,Ironwood Seals,South,Automotive
-CUST-009,Cedar Automotive Parts,East,Automotive
-CUST-010,Harbor Industrial,East,Automotive
-CUST-011,Northfield Mounts,North,Industrial
-CUST-012,Prairie Seals,West,Construction
-CUST-013,Prairie Industrial,West,AUTOMOTIVE
-CUST-014,Granite Automotive Parts,North,Automotive
-CUST-015,Bluewater Hose Co.,East,Construction
-CUST-016,Ridgeway Industrial,Export,Consumer
-CUST-029,Oakmont Mounts,East,Industrial
-CUST-017,Bluewater Industrial,,Automotive
-CUST-018,Maple Industrial,,Consumer
-CUST-019,Ridgeway Hose Co.,North,Industrial
-CUST-020,Ironwood Automotive Parts,South,Industrial
-CUST-021,Prairie Hose Co.,North,Automotive
-CUST-022,Granite Seals,North,Industrial
-CUST-023,Pioneer Seals,West,Automotive
-CUST-024,Riverbend Automotive Parts,North,Industrial
-CUST-025,Northfield Hose Co.,North,Construction
-CUST-026,Summit Seals,West,Consumer
-CUST-027,Ironwood Industrial,South,Automotive
-CUST-028,Westbrook Automotive Parts,South,Industrial
-CUST-029,Oakmont Mounts,East,Industrial
-CUST-030,Pioneer Industrial,West,Automotive
-CUST-031,Northfield Industrial,South,Automotive
-CUST-032,Ironwood Mounts,West,Automotive
-CUST-033,Riverbend Seals,Export,Industrial
-CUST-034,Pioneer Automotive Parts,North,Construction
-CUST-035,Riverbend Mounts,West,Automotive
-CUST-036,Cedar Industrial,North,Construction
-CUST-037,Riverbend Industrial,North,Automotive
-CUST-038,Bluewater Mounts,West,Industrial
-CUST-039,Summit Mounts,West,Automotive
-CUST-040,Lakeside Automotive Parts,North,Industrial
-CUST-041,Summit Hose Co.,East,Automotive
-CUST-042,Harbor Seals,South,Industrial
-CUST-043,Oakmont Industrial,North,Automotive
-CUST-044,Summit Automotive Parts,North,Industrial
-CUST-045,Pioneer Hose Co.,East,Industrial
+CUST-006,Bluewater Industrial,South,Automotive
+CUST-007,Bluewater Automotive Parts,South,Automotive
+CUST-008,Ironwood Automotive Parts,Export,Industrial
+CUST-009,Northfield Hose Co.,North,Automotive
+CUST-010,Oakmont Mounts,South,Automotive
+CUST-011,Northfield Automotive Parts,South,Automotive
+CUST-012,Westbrook Seals,Export,Automotive
+CUST-013,Granite Automotive Parts,West,Industrial
+CUST-014,Prairie Seals,West,Automotive
+CUST-015,Westbrook Industrial,South,Automotive
+CUST-016,Ridgeway Automotive Parts,South,Automotive
+CUST-017,Ridgeway Industrial,West,AUTOMOTIVE
+CUST-018,Northfield Industrial,West,Automotive
+CUST-041,Granite Hose Co.,North,Construction
+CUST-019,Maple Industrial,North,Industrial
+CUST-020,Riverbend Automotive Parts,,Automotive
+CUST-021,Oakmont Hose Co.,East,Construction
+CUST-022,Cedar Hose Co.,East,Automotive
+CUST-023,Lakeside Automotive Parts,North,Automotive
+CUST-024,Harbor Hose Co.,North,Construction
+CUST-025,Summit Mounts,North,Industrial
+CUST-026,Harbor Industrial,East,Construction
+CUST-027,Cedar Seals,East,Construction
+CUST-028,Lakeside Hose Co.,East,Industrial
+CUST-029,Riverbend Industrial,East,Industrial
+CUST-030,Prairie Industrial,South,Automotive
+CUST-031,Harbor Mounts,West,Industrial
+CUST-032,Westbrook Mounts,West,Industrial
+CUST-033,Bluewater Seals,North,Automotive
+CUST-034,Harbor Automotive Parts,South,Automotive
+CUST-035,Oakmont Automotive Parts,West,Automotive
+CUST-036,Pioneer Hose Co.,,Construction
+CUST-037,Summit Automotive Parts,South,Industrial
+CUST-038,Granite Mounts,North,Automotive
+CUST-039,Riverbend Mounts,West,Automotive
+CUST-040,Lakeside Mounts,South,Industrial
+CUST-041,Granite Hose Co.,North,Construction
+CUST-042,Pioneer Mounts,East,Industrial
+CUST-043,Maple Automotive Parts,East,Automotive
+CUST-044,Ironwood Industrial,Export,Automotive
+CUST-045,Ridgeway Hose Co.,West,Industrial

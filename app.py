@@ -1,4 +1,4 @@
-"""Compound Intelligence — Phase 1 Data Foundation & Integration (Streamlit entry point).
+"""Compound Intelligence (Streamlit entry point).
 
 Run with:  streamlit run app.py
 """
@@ -17,15 +17,17 @@ from compound_intelligence.ui.pages import (
     data_upload,
     data_validation,
     home,
+    operations,
     pipeline_monitoring,
 )
 
-st.set_page_config(page_title=f"{config.APP_NAME} · Data Foundation", page_icon="🧪",
+st.set_page_config(page_title=config.APP_NAME, page_icon="🧪",
                    layout="wide", initial_sidebar_state="expanded")
 ui.inject_css()
 
 PAGES = {
     "🏠  Home": home,
+    "🏭  Operations": operations,
     "🗂️  Data Sources": data_sources,
     "⬆️  Data Upload": data_upload,
     "✅  Data Validation": data_validation,

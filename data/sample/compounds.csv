@@ -1,8 +1,7 @@
 compound_code,compound_name,polymer_family,application,compound_status
+CMP-101,"NR profile compound, 55 Shore A",NR,,Active
 CMP-102,"SBR profile compound, 50 Shore A",SBR,Profiles,Active
-CMP-101,"NR profile compound, 55 Shore A",NR,Profiles,Active
-CMP-102,"SBR profile compound, 50 Shore A",SBR,Profiles,Active
-CMP-103,"EPDM belt compound, 65 Shore A",EPDM,,Active
+CMP-103,"EPDM belt compound, 65 Shore A",EPDM,Belts,Active
 CMP-104,"NBR profile compound, 70 Shore A",NBR,Profiles,Active
 CMP-105,"CR profile compound, 65 Shore A",CR,Profiles,Active
 CMP-106,"BR hose compound, 55 Shore A",BR,Hoses,Active
@@ -18,5 +17,6 @@ CMP-115,"EPDM hose compound, 60 Shore A",EPDM,Hoses,Active
 CMP-116,"NBR belt compound, 65 Shore A",NBR,Belts,Active
 CMP-117,"CR profile compound, 70 Shore A",CR,Profiles,Active
 CMP-118,"BR profile compound, 60 Shore A",BR,Profiles,Active
-CMP-119,"NR mount compound, 55 Shore A",NR,Mounts,Active
-CMP-120,"SBR seal compound, 50 Shore A",sbr,Seals,Active
+CMP-106,"BR hose compound, 55 Shore A",BR,Hoses,Active
+CMP-119,"NR mount compound, 55 Shore A",nr,Mounts,Active
+CMP-120,"SBR seal compound, 50 Shore A",SBR,Seals,Active

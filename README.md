@@ -4,10 +4,10 @@ A manufacturing intelligence and decision-support application for a **fictional*
 compounding manufacturer, built in Python (Streamlit, pandas, SQLAlchemy/SQLite, Plotly,
 scikit-learn, pytest).
 
-**Build status:** steps 0–3 of the implementation plan are done: screen designs, the package
-restructure, the extended schema (12 datasets + app tables), and synthetic data with
-documented relationships and two planted problems. Dashboards, alerts and prediction come next
-(steps 4–10).
+**Build status:** Phase 1 (data foundation) and Phase 2 (Operations dashboard) are done,
+on top of the restructured package, the extended schema (12 datasets + app tables) and
+synthetic data with documented relationships and two planted problems. Quality,
+traceability, alerts and prediction come next.
 
 > **Illustrative data only.** All datasets, identifiers, measurement limits and specifications
 > are synthetic. They are not actual TCM data or approved rubber specifications.
@@ -70,6 +70,7 @@ ruff check .                                      # lint
 | Sidebar section | What it is for |
 |---|---|
 | **Home** | Overview, quick start, and the one-click sample-data loader |
+| **Operations** | Production dashboard for managers: KPI cards, plain-English insights, plan vs actual, output by shift, mixer comparison, cycle time, downtime and order delivery, with filters and downloadable tables (see below) |
 | **Data Sources** | The twelve datasets: descriptions, record counts, upload status, required columns, templates and sample downloads |
 | **Data Upload** | Choose a dataset, upload a CSV, see the column check and a preview, then process it with a progress indicator |
 | **Data Validation** | Per import: counts, errors / warnings / info, filterable issue list, chart, every record with its status, and **Excel / CSV reports** |
@@ -82,6 +83,31 @@ Loading order (the app blocks a dataset until the datasets it refers to are load
 Compounds → Customers → Raw Materials → Equipment → Formulations → Specification Limits →
 Production Orders → Inventory Lots → Maintenance Events → Production Batches →
 Laboratory Tests → Material Consumption.
+
+### Operations dashboard
+
+Filters (one row, applied to everything below): period (last 7 / 30 / 90 days, all data or a
+custom range), trend grouping (day / week / month), mixers, compounds, shifts and batch status.
+**Reset filters** clears them. "Today" is the latest production day in the data, because the
+sample data is historical.
+
+| Part | What it shows |
+|---|---|
+| KPI cards | Good output, batches completed, plan attainment, on-time orders, average cycle time, rework and scrap, downtime, availability. Each has a status (act now / watch / on track), the change against the previous period of equal length, and a "?" with its plain definition and formula (`core/kpi_definitions.py`). |
+| What the numbers say | Up to ten statements built only from calculated figures (output trend, plan, slowest mixer, overdue maintenance, downtime concentration, late and overdue orders, where rework comes from, shift balance, spare capacity, missing data). |
+| Plan vs actual | Ordered quantity due per week or month against good output made |
+| Output by shift | Good output per period, stacked by shift, plus a shift table |
+| Mixers | Good output and typical (median) cycle time per mixer; mixers 10% or more slower than the rest are highlighted; full comparison table |
+| Cycle time | Average, median, 90th percentile, distribution, spread per mixer, longest batches |
+| Downtime | Planned and unplanned hours per mixer, overdue maintenance warnings, event list |
+| Orders | Delivery state of every order due in the period (overdue, at risk, delivered late, in progress, not started, on time), with delays and progress |
+
+Rules worth knowing:
+- Good output counts Completed batches only. Missing weights or times are left out and the
+  number left out is shown; nothing is estimated.
+- Plans belong to orders, so mixer, shift and status filters do not change plan or order
+  figures; the page says so when those filters are active.
+- Every chart is followed by its table, and every table can be downloaded as CSV.
 
 ### What happens to a file
 1. **File checks** — `.csv` only, ≤ 50 MB, not binary, readable encoding, no repeated or
@@ -127,15 +153,15 @@ Result of loading the sample (seed 42):
 | Compounds | 21 | 20 | 0 | 1 |
 | Customers | 46 | 45 | 0 | 1 |
 | Raw Materials | 22 | 22 | 1 | 0 |
-| Equipment & Maintenance | 101 | 99 | 6 | 2 |
+| Equipment & Maintenance | 101 | 99 | 5 | 2 |
 | Formulations | 101 | 99 | 4 | 2 |
 | Specification Limits | 127 | 123 | 0 | 4 |
 | Production Orders | 303 | 297 | 4 | 6 |
-| Inventory & Material Lots | 503 | 495 | 5 | 8 |
-| Maintenance Events | 504 | 496 | 10 | 8 |
+| Inventory & Material Lots | 503 | 495 | 6 | 8 |
+| Maintenance Events | 491 | 482 | 14 | 9 |
 | Production Batches | 1,012 | 980 | 23 | 32 |
-| Laboratory Tests | 2,024 | 1,935 | 48 | 89 |
-| Material Consumption | 3,010 | 2,929 | 12 | 81 |
+| Laboratory Tests | 2,019 | 1,934 | 34 | 85 |
+| Material Consumption | 3,010 | 2,927 | 12 | 83 |
 
 Most lab and consumption records held for review belong to a batch that is itself held. The
 message says so ("…is itself held in quarantine in Production Batches"). To release them, fix
@@ -154,6 +180,7 @@ compound_intelligence/
     schemas.py                 dataset/field specifications (single source of truth)
     units.py, parsing.py       unit conversion; safe date/number parsing
     reference_context.py       snapshot of loaded keys used by cross-dataset checks
+    kpi_definitions.py         KPI registry: definition, formula, status thresholds
   data/                        ingestion and data quality
     ingestion.py               file checks, CSV reading, header mapping, raw-file storage
     validation.py              rule engine (error / warning / info)
@@ -166,9 +193,15 @@ compound_intelligence/
     database.py                SQLAlchemy schema (generated from schemas.py) and data access
     app_tables.py              users, alerts, issues, issue history, models, predictions
     migrations.py              schema version check
-  ui/components.py, ui/pages/  user interface
+    repositories.py            read queries returning DataFrames (the only SQL the app uses)
+  services/
+    filters.py                 the shared filter set and how it applies to each record type
+    operations.py              every Operations figure, trend, comparison and insight
+  ui/
+    components.py, charts.py   shared helpers and Plotly chart builders
+    pages/                     one module per sidebar page (operations.py is the dashboard)
 scripts/                       reset demo, generate / load sample data, data dictionary
-tests/                         pytest suite (163 tests)
+tests/                         pytest suite (219 tests)
 docs/                          design, data dictionary
 ```
 
@@ -179,7 +212,7 @@ A module may import only from its own layer or a lower one.
 
 ## 7. Tests
 
-`python -m pytest` runs 163 tests (about 40 s); coverage of the non-UI code is 96%.
+`python -m pytest` runs 219 tests (about 65 s); coverage of the non-UI code is 96%.
 
 | Area | File |
 |---|---|
@@ -192,8 +225,9 @@ A module may import only from its own layer or a lower one.
 | New datasets, natural keys, spec limits, maintenance rules, app-table constraints, schema version | `test_schema_v2.py` |
 | Property model and both planted scenarios present in the data, reproducibility | `test_synthetic_scenarios.py` |
 | Full sample run checked against every injected problem | `test_sample_data.py` |
+| Operations KPIs by hand, filters, missing values, empty selections, insights; figures checked against SQL and each other on the sample | `test_operations.py` |
 | Layer order of imports | `test_architecture.py` |
-| Every UI page renders (empty and loaded) | `test_app_pages.py` |
+| Every UI page renders (empty and loaded); Operations filters, empty selection and reset | `test_app_pages.py` |
 
 ---
 
@@ -220,8 +254,9 @@ A module may import only from its own layer or a lower one.
 - **Records can't be deleted or replaced deliberately.** A changed version of a loaded record
   is always held for review, so there is no approved correction workflow yet.
 - **Slash dates are always read as MM/DD/YYYY** (a documented assumption, logged on use).
-- **Dashboards, alerts, predictive models and issue assignment are not built yet.** They are
-  steps 4–9 of the plan.
+- **Quality, traceability, alerts, prediction and issue assignment are not built yet.**
+- **Utilization looks very low (about 1%).** It is calculated correctly, but the sample has
+  about 1,000 batches over 10 months for 8 mixers, far below a real plant's volume.
 - **Schema upgrades rebuild the demo.** A database from an older version is refused with an
   instruction to run `reset_demo.py`; data-preserving migrations are an enterprise feature.
 - **SQLite suits a single site.** A multi-user deployment would move to a server database.
