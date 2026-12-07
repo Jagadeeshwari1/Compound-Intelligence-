@@ -260,3 +260,30 @@ def test_main_screens_avoid_technical_language(tmp_path, monkeypatch):
     st.cache_resource.clear()
     st.cache_data.clear()
     db.close()
+
+
+# ------------------------------- bug: buttons that opened another page silently did nothing
+
+def test_no_page_uses_the_old_navigation_key():
+    pages = Path(__file__).resolve().parent.parent / "compound_intelligence" / "ui" / "pages"
+    for f in pages.glob("*.py"):
+        src = f.read_text()
+        assert 'session_state["nav"]' not in src, f.name
+
+
+def test_data_sources_upload_button_opens_the_upload_page(tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    from compound_intelligence.ui import navigation as nav
+
+    monkeypatch.setenv("CI_STORAGE_DIR", str(tmp_path))
+    st.cache_resource.clear()
+    st.cache_data.clear()
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    at.sidebar.radio[1].set_value(nav.DATA_SOURCES).run()
+    at.button(key="up_lab_tests").click().run()
+    assert not at.exception, at.exception
+    assert at.sidebar.radio[1].value == nav.DATA_UPLOAD
+    assert at.selectbox[0].value == "lab_tests"
+    st.cache_resource.clear()

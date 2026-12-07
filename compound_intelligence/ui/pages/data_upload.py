@@ -8,10 +8,11 @@ from compound_intelligence.core.schemas import DATASETS, PROCESSING_ORDER
 from compound_intelligence.data.ingestion import IngestionError
 
 from .. import components as ui
+from .. import navigation as nav
 
 
 def _go(page: str) -> None:
-    st.session_state["nav"] = page
+    ui.go_to(page)
 
 
 def render() -> None:
@@ -122,9 +123,9 @@ def render() -> None:
                      ("Already loaded", f"{summary.rows_already_loaded:,}", "identical, skipped")])
         st.write("")
         b1, b2, _ = st.columns([1, 1, 2])
-        b1.button("See the validation report →", on_click=_go, args=("✅  Data Validation",),
+        b1.button("See the validation report →", on_click=_go, args=(nav.DATA_VALIDATION,),
                   key="to_validation")
-        b2.button("See records held for review →", on_click=_go, args=("🧹  Data Cleaning",),
+        b2.button("See records held for review →", on_click=_go, args=(nav.DATA_CLEANING,),
                   key="to_cleaning")
     elif disabled and missing:
         st.caption("Processing is available once the related datasets are loaded.")

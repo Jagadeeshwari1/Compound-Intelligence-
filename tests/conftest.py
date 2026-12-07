@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 import sys
 from pathlib import Path
 
@@ -10,6 +11,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+# Tests start from empty databases; the demo snapshot is only unpacked where a test asks.
+os.environ["CI_AUTO_DEMO"] = "0"
 
 from compound_intelligence.core.schemas import DATASETS  # noqa: E402
 from compound_intelligence.data.pipeline import Pipeline  # noqa: E402

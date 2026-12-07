@@ -1,0 +1,6 @@
+# Everything needed to run the tests, the linter and the browser smoke test.
+-r requirements.txt
+pytest==9.1.1
+pytest-cov==7.1.0
+ruff==0.17.6
+playwright==1.63.0

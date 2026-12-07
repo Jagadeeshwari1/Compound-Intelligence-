@@ -7,6 +7,7 @@ from __future__ import annotations
 import streamlit as st
 
 from compound_intelligence.core import config
+from compound_intelligence.db import snapshot
 from compound_intelligence.db.database import DatabaseError
 from compound_intelligence.ui import components as ui
 from compound_intelligence.ui import global_filters
@@ -30,6 +31,20 @@ from compound_intelligence.ui.pages import (
 st.set_page_config(page_title=config.APP_NAME, page_icon="🧪",
                    layout="wide", initial_sidebar_state="auto")
 ui.inject_css()
+
+@st.cache_resource(show_spinner=False)
+def _prepare_demo_data() -> tuple[dict | None, str | None]:
+    """First start on a fresh server (e.g. after the host restarts the app): unpack the
+    synthetic demo snapshot if there is no data yet. Runs once per server process."""
+    try:
+        with st.spinner("Preparing the synthetic demo data (first start only, a few "
+                        "seconds)…"):
+            return snapshot.ensure_installed(), None
+    except snapshot.SnapshotError as exc:
+        return None, str(exc)
+
+
+_installed, _snapshot_problem = _prepare_demo_data()
 
 PAGES = {
     nav.OVERVIEW: overview, nav.OPERATIONS: operations, nav.PREDICTIONS: predictions,
@@ -75,11 +90,15 @@ with st.sidebar:
         except DatabaseError:
             pass
         st.divider()
-    st.caption(f"**{config.DISCLAIMER_TITLE}.** All data is invented for demonstration.")
+    st.caption(f"**{config.DISCLAIMER_TITLE}.** Not affiliated with or connected to TCM's "
+               "systems. All data is invented for demonstration.")
     st.caption("Decision support only: this tool never approves or rejects batches or changes "
                "production. Records flagged here need review by an authorized person.")
 
 ui.illustrative_notice()        # the synthetic-data disclaimer, on every page
+if _snapshot_problem:
+    st.warning(f"The demo data could not be prepared automatically: {_snapshot_problem} "
+               "You can still load the small sample from the Home page.")
 try:
     PAGES[page].render()
 except DatabaseError as exc:

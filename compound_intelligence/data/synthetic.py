@@ -30,7 +30,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-ILLUSTRATIVE_HEADER = "ILLUSTRATIVE SYNTHETIC DATA - not actual TCM data or approved specifications"
+ILLUSTRATIVE_HEADER = ("ILLUSTRATIVE SYNTHETIC DATA from an independent prototype - not affiliated with or "
+                       "connected to TCM; not actual TCM data or approved specifications")
 
 # Horizon for maintenance planning; the data then ends on the last production day
 DATA_TODAY = date(2025, 10, 15)
