@@ -120,10 +120,15 @@ def feature_ranges(X: pd.DataFrame) -> dict:
     return out
 
 
+# An input more than this many training-range widths beyond the range gets no estimate: the
+# model would only be extrapolating (a linear model can return impossible values there).
+FAR_FACTOR = 0.5
+
+
 def check_inputs(row: pd.Series, ranges: dict) -> dict[str, list[str]]:
     """Plain-language warnings for one input row: missing values, categories the model never
     saw, and numbers outside the range seen in training (1st to 99th percentile)."""
-    missing, unseen, outside = [], [], []
+    missing, unseen, outside, too_far = [], [], [], []
     for c in CATEGORICAL:
         v = row.get(c)
         if v is None or (isinstance(v, float) and np.isnan(v)) or str(v).strip() == "":
@@ -138,4 +143,7 @@ def check_inputs(row: pd.Series, ranges: dict) -> dict[str, list[str]]:
         elif r and (v < r["p01"] or v > r["p99"]):
             outside.append(f"{FEATURE_LABELS[c]} {v:.4g} (training range "
                            f"{r['p01']:.4g}–{r['p99']:.4g})")
-    return {"missing": missing, "unseen": unseen, "outside": outside}
+            width = max(r["p99"] - r["p01"], abs(r["median"]) * 0.1, 1e-6)
+            if v < r["p01"] - FAR_FACTOR * width or v > r["p99"] + FAR_FACTOR * width:
+                too_far.append(f"{FEATURE_LABELS[c]} {v:.4g}")
+    return {"missing": missing, "unseen": unseen, "outside": outside, "too_far": too_far}

@@ -40,6 +40,16 @@ PROCESS = ["batch_weight", "dump_temperature", "mix_time_min", "rotor_speed_rpm"
 NUMERIC = RECIPE + PROCESS
 FEATURES = CATEGORICAL + NUMERIC
 
+# Physically possible values for typed-in inputs (the data specification's hard limits for
+# process readings; recipe loadings in phr).
+INPUT_LIMITS = {
+    "batch_weight": (1.0, 1000.0), "dump_temperature": (0.0, 250.0),
+    "mix_time_min": (0.1, 120.0), "rotor_speed_rpm": (1.0, 200.0),
+    "ram_pressure_bar": (0.0, 20.0), "energy_per_kg": (0.0, 5.0),
+    "days_since_pm": (0.0, 3650.0), "temp_shift": (-50.0, 50.0),
+    **{c: (0.0, 300.0) for c in RECIPE},
+}
+
 FEATURE_LABELS = {
     "compound_code": "Compound", "polymer_type": "Polymer type", "machine_id": "Mixer",
     "shift": "Shift", "carbon_black_phr": "Carbon black (phr)",

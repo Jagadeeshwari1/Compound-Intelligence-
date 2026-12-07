@@ -42,15 +42,15 @@ def check(engine: Engine) -> None:
     if "schema_version" not in tables:
         if any(t.startswith("clean_") for t in tables):
             raise SchemaVersionError(
-                "This database was created by Phase 1 (schema version 1). The current app "
-                f"needs schema version {SCHEMA_VERSION}. Rebuild the demo database with "
+                "It uses data format 1 and this version of the app needs format "
+                f"{SCHEMA_VERSION}. Rebuild the demo database with "
                 "'python scripts/reset_demo.py'.")
         return  # brand-new, empty database
     with engine.connect() as c:
         found = c.exec_driver_sql("SELECT MAX(version) FROM schema_version").scalar()
     if found != SCHEMA_VERSION:
         raise SchemaVersionError(
-            f"This database uses schema version {found}, but the app needs version "
+            f"It uses data format {found} and this version of the app needs format "
             f"{SCHEMA_VERSION}. Rebuild the demo database with 'python scripts/reset_demo.py'.")
 
 

@@ -13,7 +13,6 @@ from .. import components as ui
 def render() -> None:
     ui.page_header("Data Validation", "What the checks found in each file. Errors are held for "
                    "review, warnings are loaded and flagged, information notes need no action.")
-    ui.illustrative_notice()
     db = ui.get_db()
     import_id = ui.select_import(db, key="val_import")
     if import_id is None:
@@ -21,7 +20,7 @@ def render() -> None:
     imp = db.get_import(import_id)
     spec = DATASETS.get(imp["dataset"])
 
-    st.markdown(f"**Status:** {ui.status_badge(imp['status'])}  &nbsp; {imp.get('message') or ''}",
+    st.markdown(f"**Status:** {ui.status_badge(imp['status'])}  &nbsp; {ui.esc(imp.get('message') or '')}",
                 unsafe_allow_html=True)
     ui.card_row([
         ("Rows received", f"{imp['rows_uploaded'] or 0:,}", imp["original_filename"]),

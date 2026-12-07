@@ -153,8 +153,18 @@ def bounded(od: OperationsData, f: Filters) -> Filters:
 
 # ------------------------------------------------------------------------- the areas
 
-def production(od: OperationsData, f: Filters) -> Area:
-    k = {r.key: r for r in ops.kpis(od, f, KPI_AREAS["Production"])}
+OPS_KEYS = KPI_AREAS["Production"] + KPI_AREAS["Efficiency"] + ["rework_scrap_rate",
+                                                                  "downtime_hours"]
+
+
+def _tested(p: PlantData) -> pd.Series:
+    """Batch ids that have any lab result (as a pandas column, so isin stays fast)."""
+    return p.lab_all["batch_id"].drop_duplicates()
+
+
+def production(od: OperationsData, f: Filters, ok: dict | None = None) -> Area:
+    ok = ok or {r.key: r for r in ops.kpis(od, f, OPS_KEYS)}
+    k = {key: ok[key] for key in KPI_AREAS["Production"]}
     g, pa, ot = k["good_output"], k["plan_attainment"], k["on_time_rate"]
     sentence = (f"{g.value_text} of good output ({g.change_text}); plan attainment "
                 f"{pa.value_text}, orders on time {ot.value_text}.")
@@ -167,18 +177,19 @@ def _quality_values(p: PlantData, f: Filters) -> dict:
     b = in_period(p.batches, f)
     judged = b["failed_first_test"].dropna()
     old = b[b["start_time"] <= p.as_of - pd.Timedelta(days=RECENT_UNTESTED_DAYS)]
-    tested = old["batch_id"].isin(set(p.lab_all["batch_id"]))
+    tested = old["batch_id"].isin(_tested(p))
     return {"first_pass_yield": (1 - judged.mean()) * 100 if len(judged) else None,
             "oos_batches": float(judged.sum()) if len(judged) else None,
             "lab_coverage": tested.mean() * 100 if len(old) else None,
             "judged": len(judged)}
 
 
-def quality(od: OperationsData, p: PlantData, f: Filters) -> Area:
+def quality(od: OperationsData, p: PlantData, f: Filters, ok: dict | None = None) -> Area:
     now = _quality_values(p, f)
     prev_f = f.previous_period()
     prev = _quality_values(p, prev_f) if prev_f else {}
-    rework = next(r for r in ops.kpis(od, f, ["rework_scrap_rate"]))
+    rework = (ok or {r.key: r for r in ops.kpis(od, f, ["rework_scrap_rate"])})[
+        "rework_scrap_rate"]
     res = [result("first_pass_yield", now["first_pass_yield"], prev.get("first_pass_yield"),
                   f"{now['judged']:,} batches judged against a spec."),
            result("oos_batches", now["oos_batches"], prev.get("oos_batches")),
@@ -194,8 +205,9 @@ def quality(od: OperationsData, p: PlantData, f: Filters) -> Area:
                 "compounds.", "Alerts")
 
 
-def efficiency(od: OperationsData, f: Filters) -> Area:
-    k = {r.key: r for r in ops.kpis(od, f, KPI_AREAS["Efficiency"])}
+def efficiency(od: OperationsData, f: Filters, ok: dict | None = None) -> Area:
+    ok = ok or {r.key: r for r in ops.kpis(od, f, OPS_KEYS)}
+    k = {key: ok[key] for key in KPI_AREAS["Efficiency"]}
     a, u, c = k["availability"], k["utilization"], k["avg_cycle_min"]
     sentence = (f"Mixers were available {a.value_text} of planned time and running "
                 f"{u.value_text} of the time they were available; average cycle "
@@ -238,8 +250,8 @@ def _overdue(p: PlantData) -> pd.DataFrame:
              (e["next_maintenance_due"] < p.as_of.normalize())]
 
 
-def equipment(od: OperationsData, p: PlantData, f: Filters) -> Area:
-    down = next(r for r in ops.kpis(od, f, ["downtime_hours"]))
+def equipment(od: OperationsData, p: PlantData, f: Filters, ok: dict | None = None) -> Area:
+    down = (ok or {r.key: r for r in ops.kpis(od, f, ["downtime_hours"])})["downtime_hours"]
     ev = p.events[p.events["event_type"].isin(UNPLANNED)]
     now = len(in_period(ev, Filters(start=f.start, end=f.end)))
     prev_f = f.previous_period()
@@ -273,7 +285,7 @@ def _predictive_values(p: PlantData, f: Filters) -> dict:
             out["hardness_off_estimate"] = ((h["hardness"] < h["h_low"]) |
                                             (h["hardness"] > h["h_high"])).mean() * 100
     if "risk" in b:
-        untested = b[~b["batch_id"].isin(set(p.lab_all["batch_id"]))]
+        untested = b[~b["batch_id"].isin(_tested(p))]
         out["high_risk_untested"] = float((untested["risk"] >= 0.20).sum())
     return out
 
@@ -325,8 +337,9 @@ def alerts_area(alerts: pd.DataFrame) -> Area:
 
 def build(od: OperationsData, p: PlantData, alerts: pd.DataFrame, f: Filters) -> Overview:
     f = bounded(od, f)
-    areas = [production(od, f), quality(od, p, f), efficiency(od, f), inventory(p),
-             equipment(od, p, f), predictive(p, f), alerts_area(alerts)]
+    ok = {r.key: r for r in ops.kpis(od, f, OPS_KEYS)}     # one pass for all ops figures
+    areas = [production(od, f, ok), quality(od, p, f, ok), efficiency(od, f, ok),
+             inventory(p), equipment(od, p, f, ok), predictive(p, f), alerts_area(alerts)]
     attention: list[tuple[str, str, str]] = []
     for a in areas:
         for r in a.kpis:
@@ -426,7 +439,7 @@ def records(area: str, od: OperationsData, p: PlantData, alerts: pd.DataFrame,
                 "Unusualness score": fl["anomaly_score"].round(3),
                 "What was unusual": fl["reason"]})))
         if "risk" in b:
-            un = b[~b["batch_id"].isin(set(p.lab_all["batch_id"])) & (b["risk"] >= 0.2)]
+            un = b[~b["batch_id"].isin(_tested(p)) & (b["risk"] >= 0.2)]
             out.append(("Untested batches with estimated risk of 20% or more", pd.DataFrame({
                 "Batch": un["batch_id"], "Started": _fmt_time(un["start_time"]),
                 "Mixer": un["machine_id"], "Compound": un["compound_code"],

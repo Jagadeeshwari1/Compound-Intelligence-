@@ -35,8 +35,8 @@ DECISION_NOTE = (
     "lot's status or order material. Those decisions stay with the responsible people.")
 
 
-def _badge(text: str, cls: str) -> str:
-    return f'<span class="ci-badge {cls}">{text}</span>'
+def _badge(text: str, cls: str) -> ui.Safe:
+    return ui.Safe(f'<span class="ci-badge {cls}">{ui.esc(text)}</span>')
 
 
 @st.cache_data(show_spinner="Loading batch and machine context…")
@@ -78,8 +78,8 @@ def acting_user(db) -> dict | None:
                    "move any alert through review"]
     else:
         rights.append(f"move alerts handled by the {user['role']} team through review")
-    c2.markdown(f"<div style='padding-top:1.9rem;color:#5b6876'>As {user['role']}, "
-                f"{user['display_name']} can: {', '.join(rights)}.</div>",
+    c2.markdown(f"<div style='padding-top:1.9rem;color:#5b6876'>As {ui.esc(user['role'])}, "
+                f"{ui.esc(user['display_name'])} can: {ui.esc(', '.join(rights))}.</div>",
                 unsafe_allow_html=True)
     return user
 
@@ -363,7 +363,6 @@ def _model_rules_off(db) -> dict:
 def render() -> None:
     ui.page_header("Alerts", "Conditions worth a look, why each was raised, what to check "
                    "next, and who is on it.")
-    ui.illustrative_notice()
     st.info(DECISION_NOTE)
     db = ui.get_db()
     if db.clean_count("production_batches") == 0:

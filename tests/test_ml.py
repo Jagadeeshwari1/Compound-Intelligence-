@@ -364,7 +364,7 @@ def test_predictions_page_shows_estimates_and_logs_manual_predictions(trained_sa
     at.button[0].click().run()
     assert not at.exception, at.exception
     assert model_registry.prediction_count(db) == before + 1
-    assert any("Not seen in training" in w.value for w in at.warning), [w.value for w in at.warning]
+    assert any("Not seen in the past data" in w.value for w in at.warning), [w.value for w in at.warning]
     st.cache_resource.clear()
     st.cache_data.clear()
 

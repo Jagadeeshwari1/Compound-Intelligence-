@@ -265,7 +265,7 @@ def actual_vs_estimate(daily: pd.DataFrame, unit: str, title: str) -> go.Figure:
         hovertemplate=f"%{{x|%d %b %Y}}<br>Estimate: %{{y:.1f}} {unit}<extra></extra>"))
     fig.update_layout(title=title)
     fig.update_yaxes(title=unit)
-    fig.update_xaxes(title="batch start (test period)")
+    fig.update_xaxes(title="batch start (recent weeks the model was tested on)")
     return style_figure(fig, 340)
 
 

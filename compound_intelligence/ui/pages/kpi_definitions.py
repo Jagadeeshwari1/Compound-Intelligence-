@@ -21,7 +21,6 @@ def render() -> None:
     ui.page_header("KPI definitions", "What every number means, how it is calculated and "
                    "when it needs attention. The same definitions are used on every page and "
                    "in every report.")
-    ui.illustrative_notice()
     st.markdown(f"{ui.badge('On track')} &nbsp; {ui.badge('Watch')} &nbsp; "
                 f"{ui.badge('Act now')} &nbsp; Status thresholds are illustrative. "
                 "**Period** KPIs follow the date and compound filters and are compared with "

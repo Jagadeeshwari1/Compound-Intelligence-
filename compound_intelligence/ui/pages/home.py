@@ -18,7 +18,6 @@ def render() -> None:
     ui.page_header(f"Welcome to {config.APP_NAME}",
                    "Production, laboratory, inventory, equipment and order data in one checked, "
                    "traceable place, with dashboards, predictions and alerts on top.")
-    ui.illustrative_notice()
     db = ui.get_db()
     loaded = db.loaded_datasets()
     hist = db.import_history_df()
@@ -64,7 +63,7 @@ def render() -> None:
             "Records with warnings are loaded and flagged.\n"
             "5. Clean data is **connected**: batches with their orders, formulation versions, "
             "machines, lab results and material lots (Data Integration).\n"
-            "6. **Monitor** every import and its data quality (Pipeline Monitoring)."
+            "6. **Monitor** every import and its data quality (Data Loading Status)."
         )
         st.subheader("Recommended loading order")
         st.caption("Some datasets refer to others, so load them in this order.")

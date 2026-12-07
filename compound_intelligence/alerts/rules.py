@@ -370,7 +370,7 @@ def lab_04(p: PlantData) -> list[Finding]:
 
 def lab_05(p: PlantData) -> list[Finding]:
     th = RULES_BY_ID["LAB-05"].thresholds
-    tested = set(p.lab_all["batch_id"])
+    tested = p.lab_all["batch_id"].drop_duplicates()
     rb = recent_batches(p)
     rb = rb[(rb["start_time"] <= p.as_of - pd.Timedelta(days=th["min_age_days"])) &
             ~rb["batch_id"].isin(tested)]
@@ -389,7 +389,7 @@ def ml_risk(p: PlantData) -> list[Finding]:
     row, _ = p.models["quality_risk"]
     th = RULES_BY_ID["ML-RISK"].thresholds
     t = row["metrics"].get("test", {})
-    tested = set(p.lab_all["batch_id"])
+    tested = p.lab_all["batch_id"].drop_duplicates()
     rb = recent_batches(p)
     rb = rb[~rb["batch_id"].isin(tested) & (rb["risk"] >= th["medium"])]
     out = []
@@ -418,7 +418,7 @@ def ml_hard(p: PlantData) -> list[Finding]:
     row, bundle = p.models["hardness"]
     th = RULES_BY_ID["ML-HARD"].thresholds
     cover = {r["machine_id"]: r["coverage"] for r in row["metrics"].get("test_by_mixer", [])}
-    tested = set(p.lab_all["batch_id"])
+    tested = p.lab_all["batch_id"].drop_duplicates()
     rb = recent_batches(p)
     rb = rb[~rb["batch_id"].isin(tested)]
     out = []

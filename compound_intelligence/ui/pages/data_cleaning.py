@@ -162,7 +162,6 @@ def _rules_tab() -> None:
 def render() -> None:
     ui.page_header("Data Cleaning", "How values were standardized, which records are held for "
                    "review, and the resulting clean data.")
-    ui.illustrative_notice()
     db = ui.get_db()
     pending = db.count_where("quarantine_records", review_status="Pending review")
     tabs = st.tabs(["Changes made", f"Held for review ({pending:,} pending)", "Clean data",

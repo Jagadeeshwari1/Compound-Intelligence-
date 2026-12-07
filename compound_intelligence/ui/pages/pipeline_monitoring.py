@@ -1,4 +1,4 @@
-"""Pipeline Monitoring: processing volumes, status and data quality by dataset."""
+"""Data Loading Status: processing volumes, status and data quality by dataset."""
 from __future__ import annotations
 
 import pandas as pd
@@ -13,9 +13,8 @@ from .. import components as ui
 
 
 def render() -> None:
-    ui.page_header("Pipeline Monitoring", "How much data has been processed, its quality, and "
+    ui.page_header("Data Loading Status", "How much data has been processed, its quality, and "
                    "the status of every import.")
-    ui.illustrative_notice()
     db = ui.get_db()
     hist = db.import_history_df()
     if hist.empty:

@@ -82,7 +82,7 @@ def import_report_xlsx(db, import_id: int) -> bytes:
     transforms = db.read_df("transformation_log", where={"import_id": import_id})
     summary = pd.DataFrame([
         ("Report", "Validation report"),
-        ("Notice", config.ILLUSTRATIVE_NOTICE),
+        ("Notice", f"{config.DISCLAIMER_TITLE}. {config.DISCLAIMER}"),
         ("Import number", import_id),
         ("Dataset", dataset.label if dataset else imp.get("dataset")),
         ("File", imp.get("original_filename")),

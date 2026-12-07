@@ -16,6 +16,7 @@ from compound_intelligence.ml.features import (
     CATEGORICAL,
     EXCLUDED_INPUTS,
     FEATURE_LABELS,
+    INPUT_LIMITS,
     NUMERIC,
     PROPERTY_UNIT,
     RECIPE,
@@ -82,8 +83,8 @@ def _train(label: str, key: str, primary: bool = True) -> None:
         st.rerun()
 
 
-def _badge(text: str, cls: str) -> str:
-    return f'<span class="ci-badge {cls}">{text}</span>'
+def _badge(text: str, cls: str) -> ui.Safe:
+    return ui.Safe(f'<span class="ci-badge {cls}">{ui.esc(text)}</span>')
 
 
 def _fmt(v, nd=1, unit=""):
@@ -93,7 +94,7 @@ def _fmt(v, nd=1, unit=""):
 def _caution(pred_row: pd.Series) -> None:
     lines = []
     if pred_row["unseen"]:
-        lines.append("**Not seen in training** (treated as unknown): "
+        lines.append("**Not seen in the past data** (treated as unknown): "
                      + ", ".join(pred_row["unseen"]))
     if pred_row["outside"]:
         lines.append("**Outside the training range** (less reliable): "
@@ -129,7 +130,8 @@ def batch_picker(f: pd.DataFrame, key: str) -> pd.Series | None:
 
 def _role(row: pd.Series, cutoff, known_col: str, target: str) -> str:
     if row["start_time"] >= cutoff:
-        return ("This batch is from the test period: the model never saw it, so this is a "
+        return ("This batch is from the recent weeks the model was tested on: it never saw "
+                "it, so this is a "
                 "fair check of the estimate.")
     if pd.notna(row[target]) and pd.notna(row[known_col]) and row[known_col] < cutoff:
         return ("This batch was used to train the model, so the comparison with its actual "
@@ -148,7 +150,7 @@ def tab_hardness(data, models) -> None:
     st.markdown(f"Estimates the **first hardness result** ({UNIT}) from the recipe, the mixer, "
                 f"the shift and the recorded process conditions. About "
                 f"{bundle['level']:.0%} of results are expected inside the range shown, if "
-                f"the process behaves as it did in training (in the most recent period "
+                f"the process behaves as it did in the past data (in the most recent weeks "
                 f"{s['interval']['test_coverage']:.0%} were).")
     mode = st.radio("How do you want to estimate?", ["Look up a batch", "Try your own values"],
                     horizontal=True, key="pred_mode", label_visibility="collapsed")
@@ -179,6 +181,10 @@ def _hardness_batch(data, bundle) -> None:
     p = supervised.predict_property(bundle, f[f["batch_id"] == row["batch_id"]]).iloc[0]
     lower, upper = explain.spec_for_batch(data, row, "Hardness")
     actual = row["hardness"]
+    if p["no_estimate"]:
+        st.warning("No estimate for this batch: its recorded values are so unusual that the "
+                   "model's answer would be off the hardness scale. Check the batch record.")
+        return
     _result_cards(p, actual, lower, upper)
     st.plotly_chart(charts.prediction_range(
         p["predicted"], p["low"], p["high"], actual, lower, upper, UNIT,
@@ -205,7 +211,7 @@ def _inputs_table(row: pd.Series, ranges: dict) -> None:
         rows.append({"Input": FEATURE_LABELS[c],
                      "Value": "—" if v is None or (not isinstance(v, str) and pd.isna(v))
                      else (f"{v:.4g}" if isinstance(v, float) else str(v)),
-                     "Typical in training": f"{r['p01']:.4g} – {r['p99']:.4g}" if r else ""})
+                     "Typical in past data": f"{r['p01']:.4g} – {r['p99']:.4g}" if r else ""})
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
 
@@ -298,22 +304,31 @@ def _hardness_manual(data, bundle, row_meta) -> None:
         cols = st.columns(4)
         process = [c for c in NUMERIC if c not in RECIPE]
         for i, c in enumerate(process):
+            lo, hi = INPUT_LIMITS[c]
             values[c] = cols[i % 4].number_input(
-                FEATURE_LABELS[c], value=_round(defaults.get(c)), key=f"pi_{fid}_{c}",
+                FEATURE_LABELS[c], value=_clip(defaults.get(c), lo, hi), key=f"pi_{fid}_{c}",
+                min_value=lo, max_value=hi,
                 format="%.3f" if c == "energy_per_kg" else "%.1f")
         st.markdown(f"**Recipe** (phr, from {fid if fid != 'new' else 'typical values'})")
         cols = st.columns(4)
         for i, c in enumerate(RECIPE):
+            lo, hi = INPUT_LIMITS[c]
             values[c] = cols[i % 4].number_input(
-                FEATURE_LABELS[c], value=_round(defaults.get(c)), key=f"pi_{fid}_{c}",
-                min_value=0.0)
+                FEATURE_LABELS[c], value=_clip(defaults.get(c), lo, hi), key=f"pi_{fid}_{c}",
+                min_value=lo, max_value=hi)
         submitted = st.form_submit_button("Estimate hardness", type="primary")
     if not submitted:
         return
     inputs = {"compound_code": code, "polymer_type": polymer,
               "machine_id": "Unlisted" if mixer == NEW_MIXER else mixer, "shift": shift,
               **values}
-    p = supervised.predict_property(bundle, pd.DataFrame([inputs])).iloc[0]
+    p = supervised.predict_property(bundle, pd.DataFrame([inputs]), refuse_far=True).iloc[0]
+    if p["no_estimate"]:
+        far = ", ".join(p["too_far"]) or "the combination of values"
+        st.warning(f"**No estimate for these values.** {far} is far outside anything the "
+                   "model learned from, so any number would be a guess. Try values closer "
+                   "to the typical ones.")
+        return
     probe = pd.Series({"batch_id": None, "compound_code": code,
                        "start_time": data.frame["start_time"].max()})
     lower, upper = explain.spec_for_batch(data, probe, "Hardness")
@@ -332,6 +347,11 @@ def _hardness_manual(data, bundle, row_meta) -> None:
 
 def _round(v):
     return None if v is None or pd.isna(v) else round(float(v), 3)
+
+
+def _clip(v, lo: float, hi: float):
+    v = _round(v)
+    return None if v is None else min(max(v, lo), hi)
 
 
 # ------------------------------------------------------------------------- quality risk
@@ -353,7 +373,7 @@ def tab_risk(data, models) -> None:
             with st.expander("For information only: how the models did on the most recent "
                              "period anyway"):
                 st.caption("These results were not used to decide, because the decision must "
-                           "be made before looking at the test period.")
+                           "be made before looking at the most recent weeks.")
                 _risk_candidates(s)
         st.info("Meanwhile, the **Hardness** tab compares each estimate with the spec, and the "
                 "**Process anomalies** tab flags unusual mixer behaviour.")
@@ -407,22 +427,27 @@ def _risk_candidates(s: dict) -> None:
     rows = []
     for c in s["candidates"]:
         t = c["test"]
-        rows.append({"Model": c["label"] + (" ✓ chosen" if c["name"] == s.get("selected")
-                                            else ""),
-                     "Validation avg. precision": c["cv_average_precision"],
-                     "Test avg. precision": t["average_precision"],
-                     "Test ROC AUC": t["roc_auc"], "Test Brier score": t["brier"]})
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        rows.append({"Method": c["label"] + (" ✓ chosen" if c["name"] == s.get("selected")
+                                             else ""),
+                     "Batches put in High band": t["high_band_batches"],
+                     "Of those, really failed": t["high_band_precision"],
+                     "Failures caught in High band": t["high_band_recall"]})
+    pc = st.column_config.NumberColumn(format="percent")
+    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
+                 column_config={"Of those, really failed": pc,
+                                "Failures caught in High band": pc})
     t = s["test"]
-    st.caption(f"Test period: {t['rows']:,} batches, {t['failures']:,} failed "
-               f"({t['failure_rate']:.0%}). Average precision: higher is better, and a model "
-               f"guessing at random scores about the failure rate. Brier score: lower is "
-               "better.")
+    st.caption(f"Recent weeks: {t['rows']:,} batches, {t['failures']:,} of them failed a first "
+               f"test ({t['failure_rate']:.0%}). A useful method puts most failures in the High "
+               "band without flagging too many good batches. Detailed statistics are under "
+               "Technical details on the Model details tab.")
     if s.get("calibration"):
-        st.markdown("Predicted versus observed failure rate in the test period")
+        st.markdown("Estimated risk compared with what really happened (recent weeks)")
         st.dataframe(pd.DataFrame(s["calibration"]).rename(columns={
-            "band": "Predicted risk", "batches": "Batches", "avg_predicted": "Average predicted",
-            "observed": "Observed failure rate"}), hide_index=True, width="stretch")
+            "band": "Estimated risk", "batches": "Batches",
+            "avg_predicted": "Average estimate", "observed": "Share that failed"}),
+            hide_index=True, width="stretch",
+            column_config={"Average estimate": pc, "Share that failed": pc})
 
 
 # --------------------------------------------------------------------- process anomalies
@@ -475,10 +500,10 @@ def tab_anomalies(data, models) -> None:
                                             round(st_["median"], 3), lo, hi, title),
                     width="stretch")
     st.caption(f"Dashed line: {mixer}'s usual {label.lower()} "
-               f"({st_['median']:.{anomaly.PARAM_DECIMALS[param]}f} {unit}). Grey band: usual ± "
-               f"{anomaly.Z_LIMIT} typical spreads. Orange points were flagged by the isolation forest, which looks at "
-               "all five readings together, so a flagged batch can sit inside the band for "
-               "this reading.")
+               f"({st_['median']:.{anomaly.PARAM_DECIMALS[param]}f} {unit}). Grey band: its "
+               "normal variation. Orange points were flagged by the pattern detector, which "
+               "looks at all five readings together, so a flagged batch can sit inside the "
+               "band for this one reading.")
     rows = g[flagged].sort_values("start_time", ascending=False)
     st.markdown(f"**Flagged batches on {mixer}** ({len(rows)})")
     table(rows[["batch_id", "start_time", "compound_code", "anomaly_score", "flag_rule",
@@ -494,8 +519,10 @@ def tab_anomalies(data, models) -> None:
 # ---------------------------------------------------------------------- model details
 
 def tab_details(models) -> None:
-    st.markdown("How each model was built and tested. The **test period** is the most recent "
-                "part of the data, which the models never saw while being trained or chosen.")
+    st.markdown("How each model was built and how well it did. Every model was checked on "
+                "the **most recent weeks of data**, which it never saw while it was being "
+                "built, so the results below are a fair test. Statistics for data analysts "
+                "are in the *Technical details* boxes.")
     for target, title in registry.TARGETS.items():
         row, bundle = models[target]
         st.subheader(title)
@@ -503,13 +530,13 @@ def tab_details(models) -> None:
             st.info("Not trained yet.")
             continue
         s = row["metrics"]
-        status = "Active" if row["status"] == "Active" else "Not deployed"
+        status = "In use" if row["status"] == "Active" else "Not in use"
+        method = s.get("selected_label", "Pattern detector" if target == "process_anomaly"
+                       else "—")
         ui.card_row([("Model", row["model_id"], f"version {s.get('version', '?')}"),
-                     ("Status", status, row["algorithm"]),
-                     ("Trained", pd.Timestamp(row["trained_at"]).strftime("%d %b %Y %H:%M"),
-                      f"on {row['training_rows']:,} batches"),
-                     ("Fingerprints", row["data_snapshot_hash"][:10],
-                      f"file {s.get('sha256', '')[:10]}")])
+                     ("Status", status, method),
+                     ("Built", pd.Timestamp(row["trained_at"]).strftime("%d %b %Y %H:%M"),
+                      f"from {row['training_rows']:,} past batches")])
         note = registry.version_note(row)
         if note:
             st.warning(note)
@@ -529,19 +556,18 @@ def tab_details(models) -> None:
             if not imp.empty:
                 st.plotly_chart(charts.importance_bars(
                     imp, f"What the {title.split(' (')[0].lower()} model relies on most",
-                    "drop in test score when the input is shuffled"), width="stretch")
+                    "how much worse it gets without this input"), width="stretch")
                 st.caption("Shows how much the model's accuracy depends on each input in past "
                            "data. It is an association, not proof that changing the input "
                            "would change the result.")
         if s.get("split"):
             sp = s["split"]
-            st.caption(f"Training: {pd.Timestamp(sp['train_from']):%d %b %Y} to "
-                       f"{pd.Timestamp(sp['train_to']):%d %b %Y} ({sp['train_rows']:,} "
-                       f"batches, {sp['validation_folds']} time-ordered validation folds). "
-                       f"Test: from {pd.Timestamp(sp['cutoff']):%d %b %Y} "
-                       f"({sp['test_rows']:,} batches). "
-                       f"{sp['dropped_not_yet_known']} batches just before the test period "
-                       "were left out because their lab result was not known yet.")
+            st.caption(f"Learned from batches made {pd.Timestamp(sp['train_from']):%d %b %Y} – "
+                       f"{pd.Timestamp(sp['train_to']):%d %b %Y} ({sp['train_rows']:,}); "
+                       f"tested on {sp['test_rows']:,} batches from "
+                       f"{pd.Timestamp(sp['cutoff']):%d %b %Y} onwards.")
+        with st.expander("Technical details (for data analysts)"):
+            _technical(target, row, s)
         with st.expander("Limitations"):
             for item in s.get("limitations", []):
                 st.markdown(f"- {item}")
@@ -552,8 +578,12 @@ def tab_details(models) -> None:
                      hide_index=True, width="stretch")
     with st.expander("All model versions"):
         reg = model_registry.list_models(ui.get_db())
-        st.dataframe(reg[["model_id", "target", "algorithm", "status", "trained_at",
-                          "training_rows"]], hide_index=True, width="stretch")
+        st.dataframe(pd.DataFrame({
+            "Model": reg["model_id"], "Predicts": reg["target"].map(registry.TARGETS),
+            "Status": reg["status"].map({"Active": "In use", "Retired": "Replaced",
+                                         "Candidate": "Not in use"}),
+            "Built": reg["trained_at"], "Past batches used": reg["training_rows"]}),
+            hide_index=True, width="stretch")
     st.caption("In a live system retraining would be limited to data analysts. Models are "
                "never retrained automatically while the page is open.")
     _train("Retrain all models", "retrain", primary=False)
@@ -563,30 +593,36 @@ def _details_hardness(s: dict) -> None:
     rows = []
     for c in s["candidates"]:
         t = c["test"]
-        rows.append({"Model": c["label"] + (" ✓ chosen" if c["name"] == s["selected"] else ""),
-                     "Validation MAE": c["cv_mae"], "Test MAE": t["mae"],
-                     "Test RMSE": t["rmse"], "Test R²": t["r2"],
-                     "Test within ±2": t["within_2"]})
+        rows.append({"Method": c["label"] + (" ✓ chosen" if c["name"] == s["selected"]
+                                             else ""),
+                     f"Typical miss, recent weeks ({UNIT})": t["mae"],
+                     "Results within ±2 Shore A": t["within_2"]})
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
-                 column_config={"Test within ±2": st.column_config.NumberColumn(
-                     format="percent")})
+                 column_config={"Results within ±2 Shore A": st.column_config.NumberColumn(
+                     format="percent"),
+                     f"Typical miss, recent weeks ({UNIT})": st.column_config.NumberColumn(
+                         format="%.1f")})
     iv = s["interval"]
-    st.caption(f"Chosen by: {s['selection_rule']}. MAE is the average error in {UNIT}; lower "
-               f"is better. The {iv['level']:.0%} range is ±{iv['half_width']:.1f} {UNIT}; in "
-               f"the test period {iv['test_coverage']:.0%} of results fell inside it.")
+    st.caption(f"The simple compound average is the yardstick: a method is only worth using "
+               f"if it misses by less. The expected range is ±{iv['half_width']:.1f} {UNIT}; in "
+               f"the recent weeks {iv['test_coverage']:.0%} of results fell inside it (the aim "
+               f"is {iv['level']:.0%}).")
     by = pd.DataFrame(s.get("test_by_mixer", []))
     if not by.empty:
-        st.markdown("Test period by mixer")
+        st.markdown("Recent weeks, by mixer")
         st.dataframe(by.rename(columns={"machine_id": "Mixer", "batches": "Batches",
-                                        "mae": f"MAE ({UNIT})",
-                                        "bias": f"Average error ({UNIT}, + = too high)",
+                                        "mae": f"Typical miss ({UNIT})",
+                                        "bias": f"On average ({UNIT}, + = too high)",
                                         "coverage": "Inside the range"}),
                      hide_index=True, width="stretch",
                      column_config={"Inside the range": st.column_config.NumberColumn(
-                         format="percent")})
+                         format="percent"),
+                         f"Typical miss ({UNIT})": st.column_config.NumberColumn(format="%.1f"),
+                         f"On average ({UNIT}, + = too high)": st.column_config.NumberColumn(
+                             format="%+.1f")})
         worst = by.sort_values("coverage").iloc[0]
         if worst["coverage"] < iv["level"] - 0.1:
-            st.warning(f"On {worst['machine_id']} only {worst['coverage']:.0%} of test results "
+            st.warning(f"On {worst['machine_id']} only {worst['coverage']:.0%} of recent results "
                        f"fell inside the range and the model was {abs(worst['bias']):.1f} "
                        f"{UNIT} too {'low' if worst['bias'] < 0 else 'high'} on average: "
                        "results there moved away from what the model learned. Check that "
@@ -595,8 +631,49 @@ def _details_hardness(s: dict) -> None:
     if not daily.empty:
         daily["day"] = pd.to_datetime(daily["day"])
         st.plotly_chart(charts.actual_vs_estimate(
-            daily, UNIT, "Test period: actual hardness against the estimate, all mixers"),
+            daily, UNIT, "Recent weeks: actual hardness against the estimate, all mixers"),
             width="stretch")
+
+
+PLAIN_DETECTOR = {"flag_rule": "Simple rule (one reading far from normal)",
+                  "flag_forest": "Pattern detector (all readings together)"}
+
+
+def _technical(target: str, row: dict, s: dict) -> None:
+    """Statistics and identifiers for data analysts (kept off the main view)."""
+    facts = [("Algorithm", row["algorithm"]),
+             ("Training data fingerprint", row["data_snapshot_hash"][:16]),
+             ("Model file fingerprint (SHA-256)", s.get("sha256", "")[:16]),
+             ("Library versions", ", ".join(f"{k} {v}" for k, v in
+                                            s.get("environment", {}).items()))]
+    if s.get("split"):
+        sp = s["split"]
+        facts += [("Validation", f"{sp['validation_folds']} expanding time-ordered folds "
+                                 "inside the training period"),
+                  ("Left out at the cut-off", f"{sp['dropped_not_yet_known']} batches whose "
+                                              "lab result came after the test period began")]
+    if s.get("selection_rule"):
+        facts.append(("Selection rule", s["selection_rule"]))
+    st.dataframe(pd.DataFrame(facts, columns=["Item", "Value"]), hide_index=True,
+                 width="stretch")
+    if target == "hardness" and s.get("candidates"):
+        st.dataframe(pd.DataFrame([{
+            "Model": c["label"], "Validation MAE": c["cv_mae"], "Test MAE": c["test"]["mae"],
+            "Test RMSE": c["test"]["rmse"], "Test R²": c["test"]["r2"],
+            "Test bias": c["test"]["bias"]} for c in s["candidates"]]),
+            hide_index=True, width="stretch")
+        st.caption("Range: split-conformal, from out-of-fold validation errors. Importance: "
+                   "permutation importance on the test period (MAE).")
+    if target == "quality_risk" and s.get("candidates"):
+        st.dataframe(pd.DataFrame([{
+            "Model": c["label"], "Validation avg. precision": c["cv_average_precision"],
+            "Test avg. precision": c["test"]["average_precision"],
+            "Test ROC AUC": c["test"]["roc_auc"], "Test Brier score": c["test"]["brier"]}
+            for c in s["candidates"]]), hide_index=True, width="stretch")
+    if target == "process_anomaly":
+        st.caption(f"Isolation forest on robust z-scores (median / 1.4826 × MAD per mixer); "
+                   f"threshold at the {1 - s['reference_alarm_rate']:.0%} quantile of reference "
+                   f"scores. Baseline: any |z| > {s['z_limit']}.")
 
 
 def _details_anomaly(s: dict) -> None:
@@ -604,17 +681,17 @@ def _details_anomaly(s: dict) -> None:
     for e in s["evaluation"]:
         def pct(d):
             return None if d["rate"] is None else d["rate"]
-        rows.append({"Detector": e["detector"],
+        rows.append({"Detector": PLAIN_DETECTOR.get(e["key"], e["detector"]),
                      "Flagged, reference period": pct(e["reference_period"]),
                      "Flagged, mixer maintenance overdue": pct(e["maintenance_overdue"]),
                      "Flagged, maintenance not overdue": pct(e["maintenance_not_overdue"])})
     pc = st.column_config.NumberColumn(format="percent")
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch",
                  column_config={k: pc for k in list(rows[0])[1:]})
-    st.caption("There is no lab answer for anomalies, so this compares flag rates: in the "
-               "reference period flags are false alarms by construction; after it, batches "
-               "mixed while the mixer's maintenance was overdue (from the maintenance records) "
-               "should be flagged more often than the rest. Readings used: "
+    st.caption("There is no lab result that says a batch was 'unusual', so this compares how "
+               "often each method raises a flag. In the reference period every flag is a false "
+               "alarm. After it, batches mixed while the mixer's maintenance was overdue should "
+               "be flagged more often than the rest. Readings used: "
                + ", ".join(s["params"]).lower() + ".")
 
 
@@ -623,7 +700,6 @@ def _details_anomaly(s: dict) -> None:
 def render() -> None:
     ui.page_header("Predictions", "Estimated hardness, batch quality risk and unusual mixer "
                    "behaviour, learned from past batches.")
-    ui.illustrative_notice()
     st.info(DISCLAIMER)
     db = ui.get_db()
     if db.clean_count("production_batches") == 0:

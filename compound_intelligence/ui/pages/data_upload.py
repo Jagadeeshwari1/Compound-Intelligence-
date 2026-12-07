@@ -17,7 +17,6 @@ def _go(page: str) -> None:
 def render() -> None:
     ui.page_header("Data Upload", "Add a CSV file. You will see a preview and a column check "
                    "before anything is processed.")
-    ui.illustrative_notice()
     pipe = ui.get_pipeline()
 
     keys = PROCESSING_ORDER

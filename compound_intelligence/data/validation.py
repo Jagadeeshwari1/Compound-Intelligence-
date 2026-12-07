@@ -9,21 +9,39 @@ a severity:
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import pandas as pd
 
 from compound_intelligence.core import units
-from compound_intelligence.core.schemas import LAB_TEST_SPECS
-from compound_intelligence.core.parsing import clean_text, normalize_category, parse_datetime, parse_number
+from compound_intelligence.core.parsing import (
+    clean_text,
+    normalize_category,
+    parse_datetime,
+    parse_number,
+)
 from compound_intelligence.core.reference_context import ReferenceContext  # noqa: F401 (re-export)
-from compound_intelligence.core.schemas import ALLOW, FLAG, LABEL, REJECT, DatasetSpec, FieldSpec, get_dataset
+from compound_intelligence.core.schemas import (
+    ALLOW,
+    FLAG,
+    LAB_TEST_SPECS,
+    LABEL,
+    REJECT,
+    DatasetSpec,
+    FieldSpec,
+    get_dataset,
+)
 
 ERROR, WARNING, INFO = "error", "warning", "info"
 SEVERITY_ORDER = {ERROR: 0, WARNING: 1, INFO: 2}
+# Identifiers: letters, digits and - _ . / only. Keeps keys safe to show, link and export.
+ID_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9._/-]{0,63}$")
 
 RULE_DESCRIPTIONS = {
+    "ID_FORMAT": "An identifier contains characters that are not allowed (letters, digits and "
+                 "- _ . / only).",
     "MISSING_KEY": "Record identifier is blank",
     "MISSING_REQUIRED": "Required value is blank",
     "MISSING_MEASUREMENT": "Measurement is blank (not estimated)",
@@ -223,6 +241,14 @@ def validate(spec: DatasetSpec, frame: pd.DataFrame, context: ReferenceContext |
             if f.dtype == "id":
                 value = text.upper()
                 parsed[f.name] = value
+                if not ID_PATTERN.match(value):
+                    issues.append(Issue(
+                        row, key, f.name, "ID_FORMAT", ERROR,
+                        f"{f.label} '{text[:40]}' contains characters that are not allowed in "
+                        "an identifier. Use letters, digits and - _ . / only (up to 64 "
+                        "characters).", text[:64]))
+                    parsed[f.name] = None
+                    continue
                 if f.references:
                     ref_ds, _ = f.references
                     if not context.has(ref_ds, value):

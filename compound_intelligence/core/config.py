@@ -17,6 +17,13 @@ ILLUSTRATIVE_NOTICE = (
     "All data, identifiers, limits and specifications shown here are synthetic and "
     "illustrative. They are not actual TCM data or approved rubber specifications."
 )
+# Shown at the top of every page, in every report and on the sample files.
+DISCLAIMER_TITLE = "Prototype with synthetic data"
+DISCLAIMER = (
+    "Every batch, measurement, specification, KPI, alert and prediction in this app is "
+    "invented for demonstration by a data generator. None of it is real TCM data, an approved "
+    "rubber specification or a basis for real production, quality or purchasing decisions."
+)
 
 # Upload safety limits
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB

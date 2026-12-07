@@ -51,6 +51,7 @@ from compound_intelligence.ml.features import (
 from compound_intelligence.ml.registry import TrainResult
 
 INTERVAL_LEVEL = 0.90
+SCALE = (0.0, 100.0)          # Shore A hardness runs from 0 to 100
 N_FOLDS = 4
 
 # Minimum evidence before a quality-risk model is trusted (illustrative, documented).
@@ -65,7 +66,7 @@ RISK_GATE = {
 PROPERTY_LIMITATIONS = [
     "Learned from synthetic, illustrative data; it says nothing about real compounds.",
     "Estimates the first hardness result only. It does not replace the lab test.",
-    "Inputs outside the range seen in training (flagged on the page) make the estimate "
+    "Inputs outside the range seen in the past data (flagged on the page) make the estimate "
     "less reliable; gradient boosting in particular cannot extrapolate beyond that range.",
     "The range is built from past errors. If the process changes, actual results can fall "
     "outside it more often than stated; the test-period coverage shows how often it held.",
@@ -79,7 +80,7 @@ RISK_LIMITATIONS = [
     "Failures caused by something the inputs do not describe, such as an off-grade material "
     "lot, are largely invisible to this model; use traceability for those.",
     "Trained when failures were rare, so probabilities can be too low when conditions shift; "
-    "the calibration table shows predicted versus observed rates in the test period.",
+    "the table of estimated risk against what really happened shows how far off it was.",
     "Important inputs are associations in past data, not proof of cause.",
 ]
 
@@ -215,7 +216,8 @@ def risk_data_check(split: TimeSplit | None, labelled: int, folds_ok: int) -> li
          "needed": g["min_train_failures"], "ok": train_f >= g["min_train_failures"]},
         {"check": "Failed batches to test on (most recent period)", "value": test_f,
          "needed": g["min_test_failures"], "ok": test_f >= g["min_test_failures"]},
-        {"check": f"Validation folds with at least {g['min_fold_failures']} failures",
+        {"check": f"Earlier periods with at least {g['min_fold_failures']} failures to check "
+                  "against",
          "value": folds_ok, "needed": 1, "ok": folds_ok >= 1},
     ]
 
@@ -336,19 +338,35 @@ def _add_checks(out: pd.DataFrame, X: pd.DataFrame, ranges: dict) -> pd.DataFram
     out["missing"] = [c["missing"] for c in checks]
     out["unseen"] = [c["unseen"] for c in checks]
     out["outside"] = [c["outside"] for c in checks]
+    out["too_far"] = [c["too_far"] for c in checks]
     out["caution"] = [bool(c["unseen"] or c["outside"] or c["missing"]) for c in checks]
     return out
 
 
-def predict_property(bundle: dict, rows: pd.DataFrame, with_checks: bool = True
-                     ) -> pd.DataFrame:
-    """Estimated hardness and its range, with plain-language input warnings per row."""
+def predict_property(bundle: dict, rows: pd.DataFrame, with_checks: bool = True,
+                     refuse_far: bool = False) -> pd.DataFrame:
+    """Estimated hardness and its range, with plain-language input warnings per row.
+
+    No estimate is given when it would fall off the 0–100 hardness scale, or (with
+    ``refuse_far``, used for values typed in by hand) when an input is far outside the range
+    the model learned from."""
     X = prepare_inputs(rows)
     pred = bundle["model"].predict(X)
     half = bundle["half_width"]
     out = pd.DataFrame({"predicted": pred, "low": pred - half, "high": pred + half},
                        index=rows.index)
-    return _add_checks(out, X, bundle["ranges"]) if with_checks else out
+    if not with_checks:
+        return out
+    out = _add_checks(out, X, bundle["ranges"])
+    # no estimate when an input is far outside the training range, or the result would be
+    # off the hardness scale: the model would only be guessing
+    far = (out["predicted"] < SCALE[0]) | (out["predicted"] > SCALE[1])
+    if refuse_far:
+        far |= out["too_far"].map(bool)
+    out.loc[far, ["predicted", "low", "high"]] = np.nan
+    out["no_estimate"] = far
+    out[["low", "high"]] = out[["low", "high"]].clip(*SCALE)
+    return out
 
 
 def predict_risk(bundle: dict, rows: pd.DataFrame, with_checks: bool = True) -> pd.DataFrame:
