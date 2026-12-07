@@ -2,6 +2,7 @@
 import pytest
 from conftest import batch, load, order, to_csv
 
+from compound_intelligence.core import config
 from compound_intelligence.core.schemas import DATASETS
 from compound_intelligence.data import ingestion
 from compound_intelligence.data.ingestion import IngestionError
@@ -103,7 +104,8 @@ def test_ingestion_end_to_end_loads_and_preserves_file(masters_loaded, pipe, db,
     assert s.succeeded and s.rows_loaded == 2
     imp = db.get_import(s.import_id)
     from pathlib import Path
-    p = Path(imp["stored_path"])
+    p = config.stored_file_path(imp["stored_path"])
+    assert not Path(imp["stored_path"]).is_absolute()      # portable between machines
     assert p.exists() and p.read_bytes().startswith(b"order_id")
     assert str(storage) in str(p)
 

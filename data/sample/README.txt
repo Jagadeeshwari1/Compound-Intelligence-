@@ -1,4 +1,4 @@
-ILLUSTRATIVE SYNTHETIC DATA - not actual TCM data or approved specifications
+ILLUSTRATIVE SYNTHETIC DATA from an independent prototype - not affiliated with or connected to TCM; not actual TCM data or approved specifications
 
 Generated with seed 42, scale 1. Load files in this order:
   1. compounds.csv

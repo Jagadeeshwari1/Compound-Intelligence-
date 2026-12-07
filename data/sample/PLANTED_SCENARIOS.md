@@ -1,6 +1,6 @@
 # Planted scenarios (seed 42)
 
-ILLUSTRATIVE SYNTHETIC DATA - not actual TCM data or approved specifications
+ILLUSTRATIVE SYNTHETIC DATA from an independent prototype - not affiliated with or connected to TCM; not actual TCM data or approved specifications
 
 These problems are built into the synthetic data on purpose so the demo has something real
 to find. Detection is the platform's job; nothing below is fed to it.

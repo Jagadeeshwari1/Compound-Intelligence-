@@ -16,6 +16,7 @@ from compound_intelligence.core.schemas import (
 from compound_intelligence.data import ingestion
 
 from .. import components as ui
+from .. import navigation as nav
 
 RULE_TEXT = {REJECT: "Required", FLAG: "Expected (blank is flagged, never estimated)",
              LABEL: "Optional (blank shown as 'Not recorded')", IGNORE: "Optional",
@@ -53,7 +54,7 @@ def _field_table(spec) -> pd.DataFrame:
 def _go_upload(key: str) -> None:
     st.session_state["upload_dataset"] = key
     st.session_state["upload_dataset_select"] = key
-    st.session_state["nav"] = "⬆️  Data Upload"
+    ui.go_to(nav.DATA_UPLOAD)
 
 
 def render() -> None:

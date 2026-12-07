@@ -13,16 +13,19 @@ SAMPLE_DATA_DIR = PROJECT_ROOT / "data" / "sample"
 
 APP_NAME = "Compound Intelligence"
 APP_SUBTITLE = "Manufacturing decision support"
+APP_VERSION = "1.0.0"
 ILLUSTRATIVE_NOTICE = (
     "All data, identifiers, limits and specifications shown here are synthetic and "
     "illustrative. They are not actual TCM data or approved rubber specifications."
 )
 # Shown at the top of every page, in every report and on the sample files.
-DISCLAIMER_TITLE = "Prototype with synthetic data"
+DISCLAIMER_TITLE = "Independent prototype with synthetic data"
 DISCLAIMER = (
-    "Every batch, measurement, specification, KPI, alert and prediction in this app is "
-    "invented for demonstration by a data generator. None of it is real TCM data, an approved "
-    "rubber specification or a basis for real production, quality or purchasing decisions."
+    "This is an independent portfolio prototype. It is not affiliated with, endorsed by or "
+    "connected to TCM or any of its systems. Every batch, measurement, specification, KPI, "
+    "alert and prediction is invented for demonstration by a data generator. None of it is "
+    "real TCM or company data, an approved rubber specification or a basis for real "
+    "production, quality or purchasing decisions."
 )
 
 # Upload safety limits
@@ -63,3 +66,18 @@ def models_dir() -> Path:
     path = storage_dir() / "models"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def relative_to_storage(path: Path) -> str:
+    """A path inside the storage folder written relative to it (portable between machines)."""
+    try:
+        return Path(path).resolve().relative_to(storage_dir().resolve()).as_posix()
+    except ValueError:
+        return Path(path).name
+
+
+def stored_file_path(stored: str) -> Path:
+    """Where a stored file is on this machine (accepts older absolute paths too)."""
+    p = Path(stored)
+    return p if p.is_absolute() else storage_dir() / p
+

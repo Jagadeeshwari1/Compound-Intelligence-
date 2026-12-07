@@ -147,7 +147,9 @@ class Pipeline:
                                           bool(previous), read.encoding)
         try:
             stored = ingestion.save_raw_file(dataset_key, import_id, filename, data)
-            self.db.update_import(import_id, stored_path=str(stored))
+            # stored relative to the storage folder, so the database is not tied to one
+            # machine's directory layout (see config.stored_file_path)
+            self.db.update_import(import_id, stored_path=config.relative_to_storage(stored))
         except (OSError, ingestion.IngestionError) as exc:
             msg = f"The original file could not be preserved ({exc}); processing stopped."
             self.db.update_import(import_id, status=STATUS_FAILED, message=msg,

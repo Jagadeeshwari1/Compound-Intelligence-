@@ -5,6 +5,7 @@ import streamlit as st
 
 from compound_intelligence.core import config
 from compound_intelligence.data import reporting
+from compound_intelligence.db import snapshot
 
 from .. import components as ui
 
@@ -21,6 +22,8 @@ ACTION_LABELS = {
 def render() -> None:
     ui.page_header("Audit Trail & Admin", "A permanent record of every file received, check run, "
                    "review and change.")
+    if "admin_flash" in st.session_state:
+        st.success(st.session_state.pop("admin_flash"))
     db = ui.get_db()
     log = db.read_df("audit_log", order_by="-audit_id")
     if log.empty:
@@ -59,3 +62,33 @@ def render() -> None:
                     db.reset(actor=who.strip())
                     st.session_state.pop("last_import_id", None)
                     st.success("The database was reset.")
+        if snapshot.SNAPSHOT.exists():
+            st.markdown("**Restore the demo data**")
+            st.caption("Puts back the ready-made synthetic demo (20,000 batches, trained "
+                       "models and alerts), replacing everything in the database, including "
+                       "uploads, alert reviews and notes made since. Useful before a demo.")
+            with st.form("restore_form"):
+                confirm = st.text_input("Type RESTORE to confirm")
+                if st.form_submit_button("Restore the demo data"):
+                    if confirm.strip() != "RESTORE":
+                        st.error("Type RESTORE to confirm.")
+                    else:
+                        _restore()
+
+
+def _restore() -> None:
+    ui.get_db().close()                 # release the database before replacing its file
+    st.cache_resource.clear()
+    try:
+        with st.spinner("Restoring the demo data…"):
+            manifest = snapshot.install()
+    except snapshot.SnapshotError as exc:
+        st.error(str(exc))
+        return
+    st.cache_data.clear()
+    for key in [k for k in st.session_state if k not in ("page", "nav_main", "nav_data")]:
+        del st.session_state[key]
+    st.session_state["admin_flash"] = (
+        f"Demo data restored: {manifest['counts']['clean_production_batches']:,} batches, "
+        f"{manifest['counts']['alerts']} alerts.")
+    st.rerun()

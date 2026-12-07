@@ -87,7 +87,7 @@ update; nothing else failed.
 | Predictions, Alerts | 3–4 s first visit | unchanged |
 
 The first visit to each page after starting the server is slow while results are cached (up
-to about 10 s on the full demo). `docs/DEMO_GUIDE.md` covers warming the pages up before
+to about 10 s on the full demo). `docs/DEMO_SCRIPT.md` covers warming the pages up before
 presenting.
 
 ## UX review by role
@@ -138,3 +138,15 @@ terms appear on the main screens outside those boxes.
 - **Checks run on demand only:** alert checks and retraining run from a button or a script.
   There is no schedule and no notifications.
 - **Reports are Excel and CSV.**
+
+## Deployment check (interview release 1.0.0)
+
+The `deploy` branch was verified as a new host would run it: fresh clone, fresh Python 3.12
+environment with `requirements.txt` only, empty storage. The demo snapshot installed on first
+start and `scripts/smoke_test.py --restore` passed 10 of 10 browser steps (details in
+[DEPLOYMENT.md](DEPLOYMENT.md#5-verification-performed)).
+
+Fixed during this check: the **Data Upload** buttons "See the validation report →" and
+"See records held for review →" and the **Data Sources** upload button did nothing, because they still
+used the navigation key from before Phase 6. They now navigate correctly, with regression
+tests. Out-of-range input messages on Predictions now show numbers with consistent precision.
