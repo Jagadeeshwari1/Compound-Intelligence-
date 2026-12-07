@@ -62,6 +62,8 @@ python scripts/reset_demo.py --scale 1            # the small Phase 1 sample (ab
 python scripts/reset_demo.py --seed 7             # a different but equivalent dataset
 python scripts/generate_sample_data.py            # only regenerate data/sample/*.csv
 python scripts/load_sample_data.py --reset        # only reload the sample files
+python scripts/train_models.py                    # retrain the predictive models (~15 s)
+python scripts/reset_demo.py --no-train           # rebuild without training the models
 python scripts/generate_data_dictionary.py        # refresh docs/DATA_DICTIONARY.md
 python -m pytest                                  # run the automated tests
 python -m pytest --cov                            # with coverage (UI excluded)
@@ -76,6 +78,7 @@ ruff check .                                      # lint
 |---|---|
 | **Home** | Overview, quick start, and the one-click sample-data loader |
 | **Operations** | Production dashboard for managers: KPI cards, plain-English insights, plan vs actual, output by shift, mixer comparison, cycle time, downtime and order delivery, with filters and downloadable tables (see below) |
+| **Predictions** | Estimated hardness for a batch or for values you enter, batch quality risk, unusual mixer behaviour, and how each model was built and tested (see below) |
 | **Data Sources** | The twelve datasets: descriptions, record counts, upload status, required columns, templates and sample downloads |
 | **Data Upload** | Choose a dataset, upload a CSV, see the column check and a preview, then process it with a progress indicator |
 | **Data Validation** | Per import: counts, errors / warnings / info, filterable issue list, chart, every record with its status, and **Excel / CSV reports** |
@@ -113,6 +116,21 @@ Rules worth knowing:
 - Plans belong to orders, so mixer, shift and status filters do not change plan or order
   figures; the page says so when those filters are active.
 - Every chart is followed by its table, and every table can be downloaded as CSV.
+
+### Predictions
+
+`reset_demo.py` trains the models after loading; `scripts/train_models.py` retrains them, and
+the page has a **Retrain** button. Full details, results and limitations are in
+[docs/PREDICTIVE_MODELS.md](docs/PREDICTIVE_MODELS.md).
+
+| Tab | What it does |
+|---|---|
+| Hardness | Pick a batch (or enter your own recipe and process values) to see the estimated first hardness result, its 90% range, the actual lab result when there is one, the spec in force, and warnings for unknown, missing or out-of-range inputs. A chart shows how recent lab results compare with the estimates, per mixer. Manual estimates are written to the prediction log. |
+| Quality risk | The chance a batch fails at least one first lab test, with its band, the actual outcome and a list of untested batches ranked by risk. Only offered if the data passes a documented evidence check; otherwise the page says why. |
+| Process anomalies | Each mixer's readings compared with its own reference period: drift messages, a timeline with flagged batches and the reason each was flagged. |
+| Model details | Model version, training window, data and file fingerprints, baseline vs advanced comparison on validation and test, accuracy per mixer, feature importance, inputs deliberately excluded, limitations, version history. |
+
+Estimates are never presented as guaranteed outcomes or approvals; the lab result decides.
 
 ### The synthetic plant
 
@@ -211,14 +229,23 @@ compound_intelligence/
     app_tables.py              users, alerts, issues, issue history, models, predictions
     migrations.py              schema version check
     repositories.py            read queries returning DataFrames (the only SQL the app uses)
+    model_registry.py          model register and prediction log
   services/
     filters.py                 the shared filter set and how it applies to each record type
     operations.py              every Operations figure, trend, comparison and insight
+  ml/
+    features.py                model inputs, outcomes and the time-based split (leakage rules)
+    estimators.py              baselines and candidate models (scikit-learn pipelines)
+    evaluation.py              metrics, prediction ranges, importance, input checks
+    supervised.py              hardness and quality-risk training, evidence gate, prediction
+    anomaly.py                 mixer anomaly detection (robust rule vs isolation forest)
+    registry.py                saving, versioning and integrity-checked loading of models
+    explain.py, training.py    plain-language wording; train everything in one call
   ui/
     components.py, charts.py   shared helpers and Plotly chart builders
     pages/                     one module per sidebar page (operations.py is the dashboard)
 scripts/                       reset demo, generate / load sample data, data dictionary
-tests/                         pytest suite (237 tests)
+tests/                         pytest suite (265 tests)
 docs/                          design, data dictionary
 ```
 
@@ -229,7 +256,7 @@ A module may import only from its own layer or a lower one.
 
 ## 7. Tests
 
-`python -m pytest` runs 237 tests (about 75 s); coverage of the non-UI code is 96%.
+`python -m pytest` runs 265 tests (about 2 minutes); coverage of the non-UI code is 96%.
 
 | Area | File |
 |---|---|
@@ -243,6 +270,7 @@ A module may import only from its own layer or a lower one.
 | Property model and both planted scenarios present in the data, reproducibility | `test_synthetic_scenarios.py` |
 | Full sample run checked against every injected problem | `test_sample_data.py` |
 | Operations KPIs by hand, filters, missing values, empty selections, insights; figures checked against SQL and each other on the sample | `test_operations.py` |
+| Predictive models: no outcome or after-the-fact inputs, backward-looking features, first results only, time split and folds, unseen and missing inputs, baselines, prediction ranges, persistence and tamper detection, the risk evidence gate, anomaly detection of the planted drift, wording, the Predictions page | `test_ml.py` |
 | Layer order of imports | `test_architecture.py` |
 | Every UI page renders (empty and loaded); Operations filters, empty selection and reset | `test_app_pages.py` |
 
@@ -271,7 +299,9 @@ A module may import only from its own layer or a lower one.
 - **Records can't be deleted or replaced deliberately.** A changed version of a loaded record
   is always held for review, so there is no approved correction workflow yet.
 - **Slash dates are always read as MM/DD/YYYY** (a documented assumption, logged on use).
-- **Quality, traceability, alerts, prediction and issue assignment are not built yet.**
+- **Quality, traceability, alerts and issue assignment are not built yet.**
+- **Models are retrained by hand** (button or script), never automatically, and the quality-
+  risk model mainly learns the planted mixer drift; see the model card for its limits.
 - **The small sample (`--scale 1`) leaves the mixers almost idle** (utilization about 3%).
   Use the default demo scale for realistic utilization.
 - **Schema upgrades rebuild the demo.** A database from an older version is refused with an

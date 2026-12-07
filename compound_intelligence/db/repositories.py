@@ -11,7 +11,8 @@ from sqlalchemy import func, select
 from compound_intelligence.db.database import Database
 
 _DATETIME_COLS = ("start_time", "end_time", "order_date", "due_date", "next_maintenance_due",
-                  "last_maintenance_date", "install_date", "loaded_at")
+                  "last_maintenance_date", "install_date", "loaded_at", "test_date",
+                  "effective_from", "effective_to", "effective_date")
 
 
 def _typed(df: pd.DataFrame) -> pd.DataFrame:
@@ -80,3 +81,43 @@ def data_version(db: Database) -> tuple[int, str]:
     with db.connect() as conn:
         n, last = conn.execute(select(func.count(), func.max(ih.c.processed_at))).one()
     return int(n), str(last)
+
+
+# ------------------------------------------------------------------- predictive models
+
+def batch_process(db: Database) -> pd.DataFrame:
+    """Every clean batch with all of its recorded process conditions (one row per batch)."""
+    b = db.clean["production_batches"]
+    stmt = select(b.c.batch_id, b.c.order_id, b.c.compound_code, b.c.formulation_id,
+                  b.c.machine_id, b.c.shift, b.c.start_time, b.c.end_time, b.c.batch_weight,
+                  b.c.dump_temperature, b.c.mix_time_min, b.c.rotor_speed_rpm,
+                  b.c.ram_pressure_bar, b.c.energy_kwh, b.c.batch_status, b.c.needs_review)
+    with db.connect() as conn:
+        return _typed(pd.read_sql(stmt.order_by(b.c.start_time, b.c.batch_id), conn))
+
+
+def formulations(db: Database) -> pd.DataFrame:
+    t = db.clean["formulations"]
+    cols = [c for c in t.c if c.name not in ("import_id", "source_row_number", "dq_status",
+                                             "needs_review", "dq_notes", "loaded_at")]
+    with db.connect() as conn:
+        return _typed(pd.read_sql(select(*cols).order_by(t.c.formulation_id), conn))
+
+
+def lab_results(db: Database, test_types: tuple[str, ...] | None = None) -> pd.DataFrame:
+    """Clean lab results, oldest first. ``needs_review`` marks results with a data warning."""
+    t = db.clean["lab_tests"]
+    stmt = select(t.c.test_id, t.c.batch_id, t.c.test_type, t.c.test_date, t.c.result_value,
+                  t.c.result_unit, t.c.needs_review)
+    if test_types:
+        stmt = stmt.where(t.c.test_type.in_(test_types))
+    with db.connect() as conn:
+        return _typed(pd.read_sql(stmt.order_by(t.c.test_date, t.c.test_id), conn))
+
+
+def spec_limits(db: Database) -> pd.DataFrame:
+    t = db.clean["spec_limits"]
+    stmt = select(t.c.spec_id, t.c.compound_code, t.c.test_type, t.c.lower_limit, t.c.target,
+                  t.c.upper_limit, t.c.unit, t.c.effective_from, t.c.effective_to)
+    with db.connect() as conn:
+        return _typed(pd.read_sql(stmt, conn))

@@ -7,6 +7,7 @@
    data/sample (about 1,000 batches) and loads in about 10 seconds.
 3. Loads every file through the full pipeline, in dependency order.
 4. Adds the fictional demo users.
+5. Trains the predictive models (skip with --no-train).
 
 All data is synthetic and illustrative.
 """
@@ -21,6 +22,7 @@ from compound_intelligence.core import config  # noqa: E402
 from compound_intelligence.data.pipeline import Pipeline  # noqa: E402
 from compound_intelligence.data.synthetic import seed_demo_users, write_csvs  # noqa: E402
 from compound_intelligence.db.database import Database  # noqa: E402
+from compound_intelligence.ml.training import train_all  # noqa: E402
 
 
 def delete_sqlite_file(url: str) -> None:
@@ -40,6 +42,8 @@ def main() -> int:
     ap.add_argument("--dir", default=None,
                     help="where to write the CSVs (default: storage/demo_data, or data/sample "
                          "for --scale 1)")
+    ap.add_argument("--no-train", action="store_true",
+                    help="do not train the predictive models after loading")
     args = ap.parse_args()
     if args.dir is None:
         args.dir = str(config.SAMPLE_DATA_DIR if args.scale == 1
@@ -48,7 +52,9 @@ def main() -> int:
     started = time.perf_counter()
     url = config.database_url()
     delete_sqlite_file(url)
-    print(f"Deleted the demo database ({url}).")
+    for f in config.models_dir().glob("*/*.joblib"):   # models belong to the old data
+        f.unlink()
+    print(f"Deleted the demo database ({url}) and its trained models.")
 
     counts = write_csvs(Path(args.dir), args.seed, args.scale)
     print(f"Generated {sum(counts.values()):,} rows (seed {args.seed}, scale {args.scale}) in "
@@ -62,6 +68,9 @@ def main() -> int:
         for n in s.notes:
             print("     note:", n)
     print(f"Added {seed_demo_users(db)} demo users.")
+    if not args.no_train:
+        print("Training the predictive models…")
+        train_all(db, log=lambda m: print("  " + m))
     print(f"Done in {time.perf_counter() - started:.0f} s. "
           f"See {Path(args.dir) / 'PLANTED_SCENARIOS.md'} for what the data contains.")
     return 0 if ok else 1

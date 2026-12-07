@@ -49,3 +49,10 @@ def raw_files_dir() -> Path:
     path = storage_dir() / "raw_files"
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def models_dir() -> Path:
+    """Where trained model files are kept (one folder per prediction target)."""
+    path = storage_dir() / "models"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
