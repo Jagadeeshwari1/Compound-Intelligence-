@@ -1,0 +1,362 @@
+dataset,record_key,issue,expected_handling
+production_orders,PO-2025-0007,Missing due date,Warning; kept blank
+production_orders,PO-2025-0241,Missing due date,Warning; kept blank
+production_orders,PO-2025-0276,Missing due date,Warning; kept blank
+production_orders,PO-2025-0291,Invalid order date,Error; quarantined
+production_orders,PO-2025-0294,Invalid order date,Error; quarantined
+production_orders,PO-2025-0077,US date format,Info; standardized to ISO
+production_orders,PO-2025-0095,US date format,Info; standardized to ISO
+production_orders,PO-2025-0232,US date format,Info; standardized to ISO
+production_orders,PO-2025-0058,US date format,Info; standardized to ISO
+production_orders,PO-2025-0083,US date format,Info; standardized to ISO
+production_orders,PO-2025-0216,Quantity in lb,Info; converted to kg
+production_orders,PO-2025-0015,Quantity in lb,Info; converted to kg
+production_orders,PO-2025-0068,Quantity in lb,Info; converted to kg
+production_orders,PO-2025-0202,Quantity in lb,Info; converted to kg
+production_orders,PO-2025-0036,Missing priority,Info; labeled 'Not recorded'
+production_orders,PO-2025-0066,Missing priority,Info; labeled 'Not recorded'
+production_orders,PO-2025-0234,Missing priority,Info; labeled 'Not recorded'
+production_orders,PO-2025-0278,Inconsistent status text,Standardized
+production_orders,PO-2025-0012,Inconsistent status text,Standardized
+production_orders,PO-2025-0067,Due date before order date,Warning
+production_orders,PO-2025-0017,Exact duplicate row,Warning; copy quarantined
+production_orders,PO-2025-0124,Exact duplicate row,Warning; copy quarantined
+production_orders,PO-2025-0296,Same order ID with different quantity,Error; both rows quarantined
+formulations,F-CMP119-V04,Missing carbon black phr,"Warning; kept blank, never estimated"
+formulations,F-CMP109-V05,Missing carbon black phr,"Warning; kept blank, never estimated"
+formulations,F-CMP101-V05,Missing carbon black phr,"Warning; kept blank, never estimated"
+formulations,F-CMP118-V04,Text in numeric field,Error; quarantined
+formulations,F-CMP102-V05,DD-Mon-YYYY date,Info; standardized
+formulations,F-CMP118-V01,DD-Mon-YYYY date,Info; standardized
+formulations,F-CMP113-V02,DD-Mon-YYYY date,Info; standardized
+formulations,F-CMP102-V03,Polymer phr not 100,Warning
+formulations,F-CMP102-V04,Lower-case status,Standardized
+formulations,F-CMP106-V04,Lower-case status,Standardized
+formulations,F-CMP105-V01,Lower-case status,Standardized
+formulations,F-CMP115-V02,Exact duplicate row,Warning; copy quarantined
+equipment,PRS-14,Missing install date,Warning
+equipment,SCL-10,Missing install date,Warning
+equipment,EXT-02,Invalid maintenance date,Warning; left blank
+equipment,SCL-04,Negative downtime,Error; quarantined
+equipment,MIX-04,Upper-case machine type,Standardized
+equipment,PRS-08,Upper-case machine type,Standardized
+equipment,CHL-02,Upper-case machine type,Standardized
+equipment,CHL-05,Upper-case machine type,Standardized
+equipment,MOO-04,Exact duplicate row,Warning; copy quarantined
+inventory_lots,LOT-25-00239,Quantities in pounds,Info; converted to kg
+inventory_lots,LOT-25-00422,Quantities in pounds,Info; converted to kg
+inventory_lots,LOT-24-00252,Quantities in pounds,Info; converted to kg
+inventory_lots,LOT-25-00436,Quantities in pounds,Info; converted to kg
+inventory_lots,LOT-25-00254,Quantities in pounds,Info; converted to kg
+inventory_lots,LOT-25-00402,Quantities in pounds,Info; converted to kg
+inventory_lots,LOT-25-00106,Quantities in grams,Info; converted to kg
+inventory_lots,LOT-25-00332,Quantities in grams,Info; converted to kg
+inventory_lots,LOT-25-00439,Quantities in grams,Info; converted to kg
+inventory_lots,LOT-25-00085,Expiry before receipt,Error; quarantined
+inventory_lots,LOT-25-00067,Expiry before receipt,Error; quarantined
+inventory_lots,LOT-25-00054,Missing expiry date,Warning
+inventory_lots,LOT-25-00295,Missing expiry date,Warning
+inventory_lots,LOT-25-00175,Missing expiry date,Warning
+inventory_lots,LOT-25-00266,Unknown unit 'bags',Error; quarantined
+inventory_lots,LOT-25-00415,Unknown unit 'bags',Error; quarantined
+inventory_lots,LOT-25-00347,US date format,Info; standardized
+inventory_lots,LOT-25-00408,US date format,Info; standardized
+inventory_lots,LOT-24-00388,US date format,Info; standardized
+inventory_lots,LOT-25-00318,Lower-case QC status,Standardized
+inventory_lots,LOT-25-00485,Lower-case QC status,Standardized
+inventory_lots,LOT-25-00211,On hand exceeds received,Warning
+inventory_lots,LOT-25-00161,Exact duplicate row,Warning; copy quarantined
+inventory_lots,LOT-25-00229,Exact duplicate row,Warning; copy quarantined
+inventory_lots,LOT-25-00021,Same lot ID with different location,Error; both rows quarantined
+production_batches,B-2025-00208,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00651,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00326,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00985,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00609,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00371,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00400,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00713,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00818,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00577,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00703,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00115,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00608,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00838,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00172,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00153,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00038,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00363,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00887,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00836,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00924,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00865,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00124,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00995,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00210,Temperature in °F,Info; converted to °C
+production_batches,B-2025-00549,Weight in lb,Info; converted to kg
+production_batches,B-2025-00438,Weight in lb,Info; converted to kg
+production_batches,B-2025-00670,Weight in lb,Info; converted to kg
+production_batches,B-2025-00496,Weight in lb,Info; converted to kg
+production_batches,B-2025-00199,Weight in lb,Info; converted to kg
+production_batches,B-2025-00382,Weight in lb,Info; converted to kg
+production_batches,B-2025-00566,Weight in lb,Info; converted to kg
+production_batches,B-2025-00127,Weight in lb,Info; converted to kg
+production_batches,B-2025-00576,Weight in lb,Info; converted to kg
+production_batches,B-2025-00137,Weight in lb,Info; converted to kg
+production_batches,B-2025-00766,Weight in lb,Info; converted to kg
+production_batches,B-2025-00118,Weight in lb,Info; converted to kg
+production_batches,B-2025-00513,Weight in lb,Info; converted to kg
+production_batches,B-2025-00762,Weight in lb,Info; converted to kg
+production_batches,B-2025-00520,Weight in lb,Info; converted to kg
+production_batches,B-2025-00190,Unit spelled 'KG',Standardized
+production_batches,B-2025-00374,Unit spelled 'KG',Standardized
+production_batches,B-2025-00156,Unit spelled 'KG',Standardized
+production_batches,B-2025-00825,Unit spelled 'KG',Standardized
+production_batches,B-2025-00037,Unit spelled 'KG',Standardized
+production_batches,B-2025-00905,Missing dump temperature,"Warning; kept blank, never estimated"
+production_batches,B-2025-00085,Missing dump temperature,"Warning; kept blank, never estimated"
+production_batches,B-2025-00658,Missing dump temperature,"Warning; kept blank, never estimated"
+production_batches,B-2025-00219,Missing dump temperature,"Warning; kept blank, never estimated"
+production_batches,B-2025-00066,Missing dump temperature,"Warning; kept blank, never estimated"
+production_batches,B-2025-00748,Missing dump temperature,"Warning; kept blank, never estimated"
+production_batches,B-2025-00410,Missing dump temperature,"Warning; kept blank, never estimated"
+production_batches,B-2025-00957,Missing dump temperature,"Warning; kept blank, never estimated"
+production_batches,B-2025-00275,Missing dump temperature,"Warning; kept blank, never estimated"
+production_batches,B-2025-00458,Missing dump temperature,"Warning; kept blank, never estimated"
+production_batches,B-2025-00695,Missing end time,Warning
+production_batches,B-2025-00628,Missing end time,Warning
+production_batches,B-2025-00135,Missing end time,Warning
+production_batches,B-2025-00164,Missing end time,Warning
+production_batches,B-2025-00416,Missing end time,Warning
+production_batches,B-2025-00884,End before start,Error; quarantined
+production_batches,B-2025-00536,End before start,Error; quarantined
+production_batches,B-2025-00121,End before start,Error; quarantined
+production_batches,B-2025-00632,End before start,Error; quarantined
+production_batches,B-2025-00096,Invalid start time,Error; quarantined
+production_batches,B-2025-00624,Invalid start time,Error; quarantined
+production_batches,B-2025-00462,Invalid start time,Error; quarantined
+production_batches,B-2025-00237,US date-time format,Info; standardized
+production_batches,B-2025-00407,US date-time format,Info; standardized
+production_batches,B-2025-00266,US date-time format,Info; standardized
+production_batches,B-2025-00747,US date-time format,Info; standardized
+production_batches,B-2025-00041,US date-time format,Info; standardized
+production_batches,B-2025-00241,Unmatched order ID,Error; quarantined
+production_batches,B-2025-00697,Unmatched order ID,Error; quarantined
+production_batches,B-2025-00083,Unmatched order ID,Error; quarantined
+production_batches,B-2025-00532,Unmatched machine ID,Error; quarantined
+production_batches,B-2025-00620,Unmatched machine ID,Error; quarantined
+production_batches,B-2025-00357,Formulation belongs to another compound,Error; quarantined
+production_batches,B-2025-00718,Formulation belongs to another compound,Error; quarantined
+production_batches,B-2025-00150,Negative batch weight,Error; quarantined
+production_batches,B-2025-00578,Dump temperature 320 °C,Error; quarantined
+production_batches,B-2025-00893,Dump temperature above typical range,Warning
+production_batches,B-2025-00827,Dump temperature above typical range,Warning
+production_batches,B-2025-00811,Dump temperature above typical range,Warning
+production_batches,B-2025-00876,Dump temperature above typical range,Warning
+production_batches,B-2025-00534,Dump temperature above typical range,Warning
+production_batches,B-2025-00421,Dump temperature above typical range,Warning
+production_batches,B-2025-00264,Dump temperature above typical range,Warning
+production_batches,B-2025-00269,Dump temperature above typical range,Warning
+production_batches,B-2025-00290,Text in mix time,Error; quarantined
+production_batches,B-2025-00542,Text in mix time,Error; quarantined
+production_batches,B-2025-00571,Inconsistent status text,Standardized
+production_batches,B-2025-00141,Inconsistent status text,Standardized
+production_batches,B-2025-00129,Inconsistent status text,Standardized
+production_batches,B-2025-00214,Inconsistent status text,Standardized
+production_batches,B-2025-00635,Inconsistent status text,Standardized
+production_batches,B-2025-00229,Missing shift,Info; labeled 'Not recorded'
+production_batches,B-2025-00333,Missing shift,Info; labeled 'Not recorded'
+production_batches,B-2025-00850,Missing shift,Info; labeled 'Not recorded'
+production_batches,B-2025-00423,Missing shift,Info; labeled 'Not recorded'
+production_batches,B-2025-00142,Missing operator,Info
+production_batches,B-2025-00516,Missing operator,Info
+production_batches,B-2025-00270,Missing operator,Info
+production_batches,B-2025-00661,Exact duplicate row,Warning; copy quarantined
+production_batches,B-2025-00193,Exact duplicate row,Warning; copy quarantined
+production_batches,B-2025-00919,Exact duplicate row,Warning; copy quarantined
+production_batches,B-2025-00148,Exact duplicate row,Warning; copy quarantined
+production_batches,B-2025-00161,Exact duplicate row,Warning; copy quarantined
+production_batches,B-2025-00669,Exact duplicate row,Warning; copy quarantined
+production_batches,B-2025-00258,Exact duplicate row,Warning; copy quarantined
+production_batches,B-2025-00091,Exact duplicate row,Warning; copy quarantined
+production_batches,B-2025-00506,Exact duplicate row,Warning; copy quarantined
+production_batches,B-2025-00743,Exact duplicate row,Warning; copy quarantined
+production_batches,B-2025-00538,Same batch ID with different weight,Error; both rows quarantined
+production_batches,B-2025-00596,Same batch ID with different weight,Error; both rows quarantined
+lab_tests,LT-001185,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-001036,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-001967,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-001699,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-001709,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-000156,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-000881,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-000905,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-001277,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-001790,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-001721,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-001319,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-001880,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-001514,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-000200,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-001214,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-000830,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-000514,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-000186,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-000339,Tensile strength in psi,Info; converted to MPa
+lab_tests,LT-001771,t90 in seconds,Info; converted to minutes
+lab_tests,LT-000731,t90 in seconds,Info; converted to minutes
+lab_tests,LT-000513,t90 in seconds,Info; converted to minutes
+lab_tests,LT-001697,t90 in seconds,Info; converted to minutes
+lab_tests,LT-000790,t90 in seconds,Info; converted to minutes
+lab_tests,LT-000467,t90 in seconds,Info; converted to minutes
+lab_tests,LT-000897,t90 in seconds,Info; converted to minutes
+lab_tests,LT-000591,t90 in seconds,Info; converted to minutes
+lab_tests,LT-001321,t90 in seconds,Info; converted to minutes
+lab_tests,LT-001887,t90 in seconds,Info; converted to minutes
+lab_tests,LT-000176,t90 in seconds,Info; converted to minutes
+lab_tests,LT-000144,t90 in seconds,Info; converted to minutes
+lab_tests,LT-001863,t90 in seconds,Info; converted to minutes
+lab_tests,LT-000806,t90 in seconds,Info; converted to minutes
+lab_tests,LT-001305,t90 in seconds,Info; converted to minutes
+lab_tests,LT-001838,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-001273,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-000535,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-000410,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-000415,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-001200,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-000211,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-000848,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-001116,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-000785,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-001854,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-001723,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-001645,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-000961,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-000010,Missing result,"Warning; kept blank, never estimated"
+lab_tests,LT-001689,Unmatched batch ID,Error; quarantined
+lab_tests,LT-001093,Unmatched batch ID,Error; quarantined
+lab_tests,LT-001127,Unmatched batch ID,Error; quarantined
+lab_tests,LT-000661,Unmatched batch ID,Error; quarantined
+lab_tests,LT-000680,Unmatched batch ID,Error; quarantined
+lab_tests,LT-000035,Unmatched batch ID,Error; quarantined
+lab_tests,LT-000839,Unmatched batch ID,Error; quarantined
+lab_tests,LT-001202,Unmatched batch ID,Error; quarantined
+lab_tests,LT-000574,Unmatched instrument ID,Warning
+lab_tests,LT-000560,Unmatched instrument ID,Warning
+lab_tests,LT-001687,Unmatched instrument ID,Warning
+lab_tests,LT-000226,Unmatched instrument ID,Warning
+lab_tests,LT-000126,Unmatched instrument ID,Warning
+lab_tests,LT-001783,Hardness 150 Shore A,Error; quarantined
+lab_tests,LT-001011,Hardness 150 Shore A,Error; quarantined
+lab_tests,LT-001631,Hardness 150 Shore A,Error; quarantined
+lab_tests,LT-001567,Hardness 150 Shore A,Error; quarantined
+lab_tests,LT-001443,Mooney above typical range,Warning
+lab_tests,LT-001193,Mooney above typical range,Warning
+lab_tests,LT-000620,Mooney above typical range,Warning
+lab_tests,LT-001526,Mooney above typical range,Warning
+lab_tests,LT-000403,Mooney above typical range,Warning
+lab_tests,LT-000893,Mooney above typical range,Warning
+lab_tests,LT-000218,Unknown unit kgf/cm2,Error; quarantined
+lab_tests,LT-001520,Unknown unit kgf/cm2,Error; quarantined
+lab_tests,LT-001635,Unknown unit kgf/cm2,Error; quarantined
+lab_tests,LT-001870,Inconsistent test type text,Standardized
+lab_tests,LT-001364,Inconsistent test type text,Standardized
+lab_tests,LT-001310,Inconsistent test type text,Standardized
+lab_tests,LT-000885,Inconsistent test type text,Standardized
+lab_tests,LT-001301,Inconsistent test type text,Standardized
+lab_tests,LT-001906,Inconsistent test type text,Standardized
+lab_tests,LT-001998,Inconsistent test type text,Standardized
+lab_tests,LT-001327,Inconsistent test type text,Standardized
+lab_tests,LT-000956,Unknown test type,Error; quarantined
+lab_tests,LT-000683,Unknown test type,Error; quarantined
+lab_tests,LT-000446,Unknown test type,Error; quarantined
+lab_tests,LT-001129,US date-time format,Info; standardized
+lab_tests,LT-000653,US date-time format,Info; standardized
+lab_tests,LT-001704,US date-time format,Info; standardized
+lab_tests,LT-001073,US date-time format,Info; standardized
+lab_tests,LT-001903,US date-time format,Info; standardized
+lab_tests,LT-001361,Invalid test date,Error; quarantined
+lab_tests,LT-000164,Invalid test date,Error; quarantined
+lab_tests,LT-000217,Test before batch production,Warning
+lab_tests,LT-000191,Test before batch production,Warning
+lab_tests,LT-000695,Test before batch production,Warning
+lab_tests,LT-001540,Text in result,Error; quarantined
+lab_tests,LT-001071,Text in result,Error; quarantined
+lab_tests,LT-000079,Missing technician,Info
+lab_tests,LT-001842,Missing technician,Info
+lab_tests,LT-000402,Missing technician,Info
+lab_tests,LT-000641,Missing technician,Info
+lab_tests,LT-000985,Missing technician,Info
+lab_tests,LT-000792,Missing technician,Info
+lab_tests,LT-000854,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-000112,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-001391,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-000201,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-001884,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-001809,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-000889,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-000615,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-001818,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-001901,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-001483,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-000347,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-000828,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-000400,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-000649,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-001799,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-000720,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-001964,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-000698,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-000610,Exact duplicate row,Warning; copy quarantined
+lab_tests,LT-000894,Same test ID with different result,Error; both rows quarantined
+lab_tests,LT-000354,Same test ID with different result,Error; both rows quarantined
+material_consumption,MC-001640,Quantity in grams,Info; converted to kg
+material_consumption,MC-002837,Quantity in grams,Info; converted to kg
+material_consumption,MC-002915,Quantity in grams,Info; converted to kg
+material_consumption,MC-000276,Quantity in grams,Info; converted to kg
+material_consumption,MC-002531,Quantity in grams,Info; converted to kg
+material_consumption,MC-001481,Quantity in grams,Info; converted to kg
+material_consumption,MC-000822,Quantity in grams,Info; converted to kg
+material_consumption,MC-002232,Quantity in grams,Info; converted to kg
+material_consumption,MC-000992,Quantity in grams,Info; converted to kg
+material_consumption,MC-000768,Quantity in grams,Info; converted to kg
+material_consumption,MC-001136,Quantity in lb,Info; converted to kg
+material_consumption,MC-001582,Quantity in lb,Info; converted to kg
+material_consumption,MC-001574,Quantity in lb,Info; converted to kg
+material_consumption,MC-000255,Quantity in lb,Info; converted to kg
+material_consumption,MC-002565,Quantity in lb,Info; converted to kg
+material_consumption,MC-001401,Unmatched lot ID,Error; quarantined
+material_consumption,MC-001067,Unmatched lot ID,Error; quarantined
+material_consumption,MC-001945,Unmatched lot ID,Error; quarantined
+material_consumption,MC-002820,Unmatched lot ID,Error; quarantined
+material_consumption,MC-000204,Unmatched lot ID,Error; quarantined
+material_consumption,MC-002968,Unmatched lot ID,Error; quarantined
+material_consumption,MC-000319,Unmatched batch ID,Error; quarantined
+material_consumption,MC-000212,Unmatched batch ID,Error; quarantined
+material_consumption,MC-001822,Unmatched batch ID,Error; quarantined
+material_consumption,MC-002383,Unmatched batch ID,Error; quarantined
+material_consumption,MC-000784,Material differs from lot material,Warning
+material_consumption,MC-001392,Material differs from lot material,Warning
+material_consumption,MC-000552,Material differs from lot material,Warning
+material_consumption,MC-000310,Material differs from lot material,Warning
+material_consumption,MC-000002,Missing quantity,Warning
+material_consumption,MC-000706,Missing quantity,Warning
+material_consumption,MC-000685,Missing quantity,Warning
+material_consumption,MC-001206,Missing quantity,Warning
+material_consumption,MC-002619,Missing quantity,Warning
+material_consumption,MC-000445,Negative quantity,Error; quarantined
+material_consumption,MC-002023,Negative quantity,Error; quarantined
+material_consumption,MC-001404,Negative quantity,Error; quarantined
+material_consumption,MC-001661,Missing recorded time,Warning
+material_consumption,MC-000281,Missing recorded time,Warning
+material_consumption,MC-001593,Missing recorded time,Warning
+material_consumption,MC-002139,Exact duplicate row,Warning; copy quarantined
+material_consumption,MC-000172,Exact duplicate row,Warning; copy quarantined
+material_consumption,MC-002521,Exact duplicate row,Warning; copy quarantined
+material_consumption,MC-001405,Exact duplicate row,Warning; copy quarantined
+material_consumption,MC-001815,Exact duplicate row,Warning; copy quarantined
+material_consumption,MC-001053,Exact duplicate row,Warning; copy quarantined
+material_consumption,MC-002758,Exact duplicate row,Warning; copy quarantined
+material_consumption,MC-000360,Exact duplicate row,Warning; copy quarantined
+material_consumption,MC-002197,Exact duplicate row,Warning; copy quarantined
+material_consumption,MC-001396,Exact duplicate row,Warning; copy quarantined

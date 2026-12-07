@@ -1,0 +1,102 @@
+machine_id,machine_name,machine_type,area,manufacturer,install_date,equipment_status,last_maintenance_date,next_maintenance_due,last_maintenance_type,downtime_hours_ytd,rated_capacity_kg
+MIX-01,Internal Mixer 1,Internal Mixer,Mixing,Kobelco,2012-12-25,Active,2025-08-23,2025-11-21,Preventive,68,252
+MIX-02,Internal Mixer 2,Internal Mixer,Mixing,Kobelco,2009-03-24,Active,2025-11-03,2026-01-02,Inspection,50.4,237
+MIX-03,Internal Mixer 3,Internal Mixer,Mixing,Kobelco,2010-06-10,Active,2025-08-19,2025-12-17,Preventive,18.9,308
+MIX-04,Internal Mixer 4,INTERNAL MIXER,Mixing,Farrel,2008-11-03,Active,2025-09-02,2025-12-01,Inspection,49.7,205
+MIX-05,Internal Mixer 5,Internal Mixer,Mixing,HF Mixing,2020-09-04,Active,2025-08-14,2025-11-12,Inspection,63.2,228
+MIX-06,Internal Mixer 6,Internal Mixer,Mixing,Kobelco,2008-04-13,Active,2025-10-27,2025-12-26,Preventive,91.7,224
+MIX-07,Internal Mixer 7,Internal Mixer,Mixing,Kobelco,2013-02-01,Active,2025-07-06,2025-11-03,Inspection,63.9,208
+MIX-08,Internal Mixer 8,Internal Mixer,Mixing,HF Mixing,2016-09-27,Active,2025-08-12,2025-10-11,Preventive,52.3,267
+MIL-01,Two-Roll Mill 1,Two-Roll Mill,Mixing,Comerio,2022-02-28,Active,2025-08-22,2025-12-20,Inspection,34.7,203
+MIL-02,Two-Roll Mill 2,Two-Roll Mill,Mixing,Farrel,2008-06-06,Under Maintenance,2025-07-16,2025-11-13,Inspection,101.3,162
+MIL-03,Two-Roll Mill 3,Two-Roll Mill,Mixing,Comerio,2014-10-13,Active,2025-06-29,2025-08-28,Corrective,26.6,299
+MIL-04,Two-Roll Mill 4,Two-Roll Mill,Mixing,Comerio,2010-02-17,Active,2025-10-12,2026-02-09,Corrective,87.3,265
+MIL-05,Two-Roll Mill 5,Two-Roll Mill,Mixing,Farrel,2021-03-08,Active,2025-10-15,2025-12-14,Preventive,91.2,267
+MIL-06,Two-Roll Mill 6,Two-Roll Mill,Mixing,Santec,2009-03-25,Active,2025-07-07,2025-10-05,Inspection,81.7,244
+MIL-07,Two-Roll Mill 7,Two-Roll Mill,Mixing,Comerio,2018-11-20,Active,2025-08-20,2025-12-18,Preventive,56.3,261
+MIL-08,Two-Roll Mill 8,Two-Roll Mill,Mixing,Comerio,2012-05-19,Active,2025-10-27,2026-01-25,Inspection,54.2,114
+MIL-09,Two-Roll Mill 9,Two-Roll Mill,Mixing,Comerio,2013-05-03,Active,2025-10-18,2026-02-15,Inspection,69.6,289
+MIL-10,Two-Roll Mill 10,Two-Roll Mill,Mixing,Santec,2022-01-15,Active,2025-09-23,2025-12-22,Preventive,114.9,215
+MIL-11,Two-Roll Mill 11,Two-Roll Mill,Mixing,Farrel,2009-06-23,Active,2025-10-20,2026-02-17,Preventive,84.9,212
+MIL-12,Two-Roll Mill 12,Two-Roll Mill,Mixing,Comerio,2016-09-20,Active,2025-10-01,2025-12-30,Inspection,49.1,186
+EXT-01,Extruder 1,Extruder,Finishing,Berstorff,2018-10-02,Active,2025-08-17,2025-10-16,Corrective,30.2,
+EXT-02,Extruder 2,Extruder,Finishing,Troester,2021-11-20,Active,2025-13-05,2026-01-01,Corrective,37.2,
+EXT-03,Extruder 3,Extruder,Finishing,Troester,2018-12-22,Active,2025-08-02,2025-10-01,Corrective,67.1,
+EXT-04,Extruder 4,Extruder,Finishing,Troester,2018-06-27,Active,2025-10-09,2026-02-06,Inspection,61,
+EXT-05,Extruder 5,Extruder,Finishing,Berstorff,2008-06-10,Active,2025-09-25,2025-11-24,Preventive,27.2,
+EXT-06,Extruder 6,Extruder,Finishing,Troester,2010-03-03,Active,2025-08-27,2025-10-26,Corrective,105.2,
+CAL-01,Calender 1,Calender,Finishing,Comerio,2017-03-20,Active,2025-08-06,2025-10-05,Inspection,5.2,
+CAL-02,Calender 2,Calender,Finishing,Berstorff,2013-11-24,Active,2025-09-11,2025-12-10,Preventive,64.1,
+CAL-03,Calender 3,Calender,Finishing,Berstorff,2012-08-27,Active,2025-09-22,2025-12-21,Inspection,92.3,
+CAL-04,Calender 4,Calender,Finishing,Comerio,2020-07-17,Under Maintenance,2025-06-28,2025-09-26,Preventive,104.8,
+BOF-01,Batch-Off Unit 1,Batch-Off Unit,Finishing,Kobelco,2008-11-16,Under Maintenance,2025-08-07,2025-12-05,Corrective,10.1,
+BOF-02,Batch-Off Unit 2,Batch-Off Unit,Finishing,Kobelco,2010-05-15,Active,2025-07-02,2025-08-31,Preventive,98,
+BOF-03,Batch-Off Unit 3,Batch-Off Unit,Finishing,Santec,2022-06-01,Active,2025-07-27,2025-09-25,Preventive,46.3,
+BOF-04,Batch-Off Unit 4,Batch-Off Unit,Finishing,Santec,2009-06-08,Under Maintenance,2025-11-03,2026-02-01,Preventive,16.5,
+BOF-05,Batch-Off Unit 5,Batch-Off Unit,Finishing,Kobelco,2012-08-23,Active,2025-10-06,2026-02-03,Preventive,2.3,
+BOF-06,Batch-Off Unit 6,Batch-Off Unit,Finishing,Santec,2011-03-18,Active,2025-06-28,2025-09-26,Preventive,36.1,
+BOF-07,Batch-Off Unit 7,Batch-Off Unit,Finishing,Santec,2008-04-14,Active,2025-07-16,2025-09-14,Preventive,75.8,
+BOF-08,Batch-Off Unit 8,Batch-Off Unit,Finishing,Santec,2017-04-23,Active,2025-10-05,2026-01-03,Preventive,68.5,
+PRS-01,Compression Press 1,Compression Press,Finishing,Wabash,2010-11-22,Retired,2025-10-20,2026-02-17,Preventive,46.9,
+PRS-02,Compression Press 2,Compression Press,Finishing,Wabash,2015-01-21,Active,2025-08-03,2025-11-01,Corrective,94.6,
+PRS-03,Compression Press 3,Compression Press,Finishing,Rutil,2013-04-24,Active,2025-10-15,2026-02-12,Preventive,5.3,
+PRS-04,Compression Press 4,Compression Press,Finishing,Rutil,2016-06-27,Active,2025-09-27,2026-01-25,Preventive,97.4,
+PRS-05,Compression Press 5,Compression Press,Finishing,Wabash,2009-12-25,Active,2025-07-16,2025-09-14,Preventive,106.3,
+PRS-06,Compression Press 6,Compression Press,Finishing,Wabash,2013-05-17,Active,2025-08-01,2025-11-29,Preventive,34.3,
+PRS-07,Compression Press 7,Compression Press,Finishing,Rutil,2021-01-28,Active,2025-08-18,2025-11-16,Inspection,106.7,
+PRS-08,Compression Press 8,COMPRESSION PRESS,Finishing,Rutil,2019-08-13,Active,2025-08-16,2025-10-15,Corrective,110.9,
+PRS-09,Compression Press 9,Compression Press,Finishing,Rutil,2016-05-26,Active,2025-10-20,2026-02-17,Preventive,65.5,
+PRS-10,Compression Press 10,Compression Press,Finishing,Rutil,2013-02-03,Active,2025-08-19,2025-12-17,Inspection,20,
+PRS-11,Compression Press 11,Compression Press,Finishing,Rutil,2015-06-15,Active,2025-10-31,2026-02-28,Inspection,32.9,
+PRS-12,Compression Press 12,Compression Press,Finishing,Wabash,2020-01-03,Active,2025-07-30,2025-10-28,Preventive,17.1,
+PRS-13,Compression Press 13,Compression Press,Finishing,Wabash,2017-11-26,Active,2025-07-21,2025-09-19,Corrective,43.5,
+PRS-14,Compression Press 14,Compression Press,Finishing,Rutil,,Active,2025-10-02,2026-01-30,Corrective,53.3,
+RHE-01,Rheometer 1,Rheometer,Laboratory,MonTech,2009-10-05,Active,2025-06-28,2025-07-28,Calibration,77.9,
+RHE-02,Rheometer 2,Rheometer,Laboratory,MonTech,2011-02-01,Active,2025-09-24,2025-10-24,Calibration,109.6,
+RHE-03,Rheometer 3,Rheometer,Laboratory,Alpha Technologies,2009-05-25,Active,2025-09-05,2025-10-05,Calibration,119.6,
+RHE-04,Rheometer 4,Rheometer,Laboratory,Alpha Technologies,2012-12-16,Active,2025-09-20,2025-10-20,Calibration,54.2,
+RHE-05,Rheometer 5,Rheometer,Laboratory,MonTech,2022-12-15,Active,2025-10-19,2025-11-18,Calibration,80.1,
+RHE-06,Rheometer 6,Rheometer,Laboratory,MonTech,2019-02-18,Active,2025-06-25,2025-07-25,Calibration,102.2,
+DUR-01,Durometer 1,Durometer,Laboratory,Zwick,2019-12-23,Active,2025-09-27,2025-10-27,Calibration,14.6,
+MOO-04,Mooney Viscometer 4,Mooney Viscometer,Laboratory,Alpha Technologies,2020-11-13,Active,2025-08-26,2025-09-25,Calibration,19,
+DUR-02,Durometer 2,Durometer,Laboratory,Bareiss,2011-03-08,Active,2025-07-07,2025-08-06,Calibration,56.1,
+DUR-03,Durometer 3,Durometer,Laboratory,Bareiss,2016-03-20,Active,2025-10-19,2025-11-18,Calibration,120,
+DUR-04,Durometer 4,Durometer,Laboratory,Zwick,2019-08-17,Active,2025-07-28,2025-08-27,Calibration,15,
+DUR-05,Durometer 5,Durometer,Laboratory,Bareiss,2013-11-03,Active,2025-07-18,2025-08-17,Calibration,15.4,
+DUR-06,Durometer 6,Durometer,Laboratory,Zwick,2021-09-21,Active,2025-09-25,2025-10-25,Calibration,51.9,
+TEN-01,Tensile Tester 1,Tensile Tester,Laboratory,Zwick,2022-01-27,Active,2025-10-10,2025-11-09,Calibration,19.8,
+TEN-02,Tensile Tester 2,Tensile Tester,Laboratory,Zwick,2013-12-08,Under Maintenance,2025-08-14,2025-09-13,Calibration,101.5,
+TEN-03,Tensile Tester 3,Tensile Tester,Laboratory,Zwick,2012-04-21,Active,2025-06-22,2025-07-22,Calibration,73.7,
+TEN-04,Tensile Tester 4,Tensile Tester,Laboratory,Instron,2009-09-21,Active,2025-09-28,2025-10-28,Calibration,20.5,
+MOO-01,Mooney Viscometer 1,Mooney Viscometer,Laboratory,Alpha Technologies,2017-12-20,Active,2025-08-16,2025-09-15,Calibration,99,
+MOO-02,Mooney Viscometer 2,Mooney Viscometer,Laboratory,MonTech,2008-02-02,Active,2025-09-04,2025-10-04,Calibration,74.2,
+MOO-03,Mooney Viscometer 3,Mooney Viscometer,Laboratory,MonTech,2008-08-21,Active,2025-06-24,2025-07-24,Calibration,58,
+MOO-04,Mooney Viscometer 4,Mooney Viscometer,Laboratory,Alpha Technologies,2020-11-13,Active,2025-08-26,2025-09-25,Calibration,19,
+DEN-01,Density Balance 1,Density Balance,Laboratory,Mettler Toledo,2014-08-15,Active,2025-09-19,2025-10-19,Calibration,37.5,
+DEN-02,Density Balance 2,Density Balance,Laboratory,Mettler Toledo,2019-06-24,Retired,2025-08-14,2025-09-13,Calibration,91.3,
+DEN-03,Density Balance 3,Density Balance,Laboratory,Mettler Toledo,2016-09-04,Active,2025-08-21,2025-09-20,Calibration,32.1,
+DEN-04,Density Balance 4,Density Balance,Laboratory,Sartorius,2011-03-04,Active,2025-10-29,2025-11-28,Calibration,103.7,
+SCL-01,Weighing Scale 1,Weighing Scale,Warehouse,Avery,2014-04-28,Under Maintenance,2025-10-01,2025-12-30,Preventive,91.6,
+SCL-02,Weighing Scale 2,Weighing Scale,Warehouse,Mettler Toledo,2015-09-15,Active,2025-07-06,2025-10-04,Inspection,60.7,
+SCL-03,Weighing Scale 3,Weighing Scale,Warehouse,Avery,2011-04-19,Active,2025-08-12,2025-10-11,Inspection,34.3,
+SCL-04,Weighing Scale 4,Weighing Scale,Warehouse,Avery,2008-02-14,Active,2025-10-07,2026-01-05,Corrective,-12,
+SCL-05,Weighing Scale 5,Weighing Scale,Warehouse,Mettler Toledo,2008-10-18,Active,2025-09-22,2025-12-21,Inspection,60.5,
+SCL-06,Weighing Scale 6,Weighing Scale,Warehouse,Avery,2020-09-09,Retired,2025-10-11,2025-12-10,Corrective,95.4,
+SCL-07,Weighing Scale 7,Weighing Scale,Warehouse,Avery,2013-09-12,Active,2025-10-05,2025-12-04,Preventive,5.4,
+SCL-08,Weighing Scale 8,Weighing Scale,Warehouse,Mettler Toledo,2010-12-11,Active,2025-07-12,2025-11-09,Corrective,111.8,
+SCL-09,Weighing Scale 9,Weighing Scale,Warehouse,Avery,2013-03-13,Active,2025-08-26,2025-12-24,Corrective,57,
+SCL-10,Weighing Scale 10,Weighing Scale,Warehouse,Mettler Toledo,,Active,2025-10-13,2026-01-11,Inspection,31.9,
+SCL-11,Weighing Scale 11,Weighing Scale,Warehouse,Avery,2018-10-19,Active,2025-09-13,2026-01-11,Preventive,62.9,
+SCL-12,Weighing Scale 12,Weighing Scale,Warehouse,Mettler Toledo,2019-10-25,Active,2025-08-05,2025-10-04,Preventive,68.7,
+CHL-01,Chiller 1,Chiller,Utilities,Carrier,2019-02-07,Active,2025-11-06,2026-02-04,Inspection,82.9,
+CHL-02,Chiller 2,CHILLER,Utilities,Carrier,2014-09-25,Active,2025-07-13,2025-11-10,Preventive,67.3,
+CHL-03,Chiller 3,Chiller,Utilities,Trane,2018-08-17,Under Maintenance,2025-08-06,2025-11-04,Corrective,65.6,
+CHL-04,Chiller 4,Chiller,Utilities,Carrier,2018-12-22,Active,2025-09-04,2026-01-02,Corrective,67,
+CHL-05,Chiller 5,CHILLER,Utilities,Trane,2011-05-25,Active,2025-08-29,2025-12-27,Corrective,57.6,
+CHL-06,Chiller 6,Chiller,Utilities,Trane,2016-12-09,Active,2025-08-29,2025-10-28,Inspection,98.2,
+CNV-01,Conveyor 1,Conveyor,Utilities,Interroll,2020-03-10,Under Maintenance,2025-10-31,2026-01-29,Corrective,110.9,
+CNV-02,Conveyor 2,Conveyor,Utilities,Hytrol,2018-05-24,Active,2025-07-11,2025-09-09,Corrective,16.5,
+CNV-03,Conveyor 3,Conveyor,Utilities,Interroll,2017-12-19,Active,2025-09-10,2025-11-09,Preventive,6.3,
+CNV-04,Conveyor 4,Conveyor,Utilities,Interroll,2014-06-23,Active,2025-07-13,2025-09-11,Preventive,115.7,
+CNV-05,Conveyor 5,Conveyor,Utilities,Hytrol,2022-03-14,Active,2025-07-12,2025-10-10,Corrective,34.2,
+CNV-06,Conveyor 6,Conveyor,Utilities,Interroll,2008-02-21,Active,2025-09-12,2026-01-10,Preventive,50.1,
