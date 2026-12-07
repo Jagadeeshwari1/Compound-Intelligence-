@@ -18,6 +18,10 @@ class ReferenceContext:
     orders: dict[str, dict] = field(default_factory=dict)
     batches: dict[str, dict] = field(default_factory=dict)
     lots: dict[str, dict] = field(default_factory=dict)
+    materials: dict[str, dict] = field(default_factory=dict)
+    equipment: dict[str, dict] = field(default_factory=dict)
+    # dataset -> {natural-key tuple -> primary key} for DatasetSpec.unique_together
+    natural_keys: dict[str, dict[tuple, str]] = field(default_factory=dict)
     quarantined_keys: dict[str, set[str]] = field(default_factory=dict)
     now: datetime = field(default_factory=datetime.now)
 

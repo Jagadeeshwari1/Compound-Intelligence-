@@ -44,6 +44,44 @@ def pipe(db):
 
 # ---------------------------------------------------------------- minimal valid datasets
 
+def compound(code="CMP-101", **kw):
+    r = {"compound_code": code, "compound_name": f"Test compound {code}",
+         "polymer_family": "NR", "application": "Seals", "compound_status": "Active"}
+    r.update(kw)
+    return r
+
+
+def customer(code="CUST-001", **kw):
+    r = {"customer_code": code, "customer_name": "Test Customer", "region": "North",
+         "segment": "Industrial"}
+    r.update(kw)
+    return r
+
+
+def material(code="RM-NR-SMR20", category="Polymer", **kw):
+    r = {"material_code": code, "material_name": code, "material_category": category,
+         "reorder_point_kg": "1000", "lead_time_days": "14", "shelf_life_days": "730"}
+    r.update(kw)
+    return r
+
+
+def spec_limit(i=1, **kw):
+    r = {"spec_id": f"SPEC-{i:04d}", "compound_code": "CMP-101", "test_type": "Hardness",
+         "lower_limit": "55", "target": "60", "upper_limit": "65", "unit": "Shore A",
+         "effective_from": "2024-01-01", "effective_to": ""}
+    r.update(kw)
+    return r
+
+
+def event(i=1, **kw):
+    r = {"event_id": f"ME-{i:06d}", "machine_id": "MIX-01", "event_type": "Preventive",
+         "start_time": "2025-01-05 06:00", "end_time": "2025-01-05 10:00",
+         "downtime_hours": "4", "failure_category": "", "technician_id": "TECH-01",
+         "description": "Planned service"}
+    r.update(kw)
+    return r
+
+
 def order(i=1, **kw):
     r = {"order_id": f"PO-2025-{i:04d}", "customer_code": "CUST-001", "compound_code": "CMP-101",
          "ordered_quantity": "1000", "quantity_unit": "kg", "order_date": "2025-01-05",
@@ -111,14 +149,41 @@ def consumption(i=1, **kw):
     return r
 
 
+def issues(db, import_id, rule=None):
+    """Validation issues of one import, optionally only those of one rule."""
+    df = db.read_df("validation_issues", where={"import_id": import_id})
+    return df[df["rule_id"] == rule] if rule else df
+
+
 def load(pipe, dataset, rows, filename=None, **kw):
     cols = DATASETS[dataset].field_names
     return pipe.process(dataset, filename or f"{dataset}.csv", to_csv(rows, cols), **kw)
 
 
+def master_keys() -> dict[str, set[str]]:
+    """Primary keys of the test masters, for validation-only tests (no database)."""
+    return {"compounds": {"CMP-101", "CMP-102"}, "customers": {"CUST-001"},
+            "materials": {"RM-NR-SMR20", "RM-CB-N330"}}
+
+
+def load_masters(pipe):
+    """Compounds, customers and materials that the minimal datasets below refer to."""
+    assert load(pipe, "compounds", [compound(), compound("CMP-102")]).succeeded
+    assert load(pipe, "customers", [customer()]).succeeded
+    assert load(pipe, "materials", [material(), material("RM-CB-N330", "Carbon Black")]
+                ).succeeded
+
+
+@pytest.fixture
+def masters_loaded(pipe):
+    load_masters(pipe)
+    return pipe
+
+
 @pytest.fixture
 def parents_loaded(pipe):
-    """Orders, formulations, equipment (incl. a durometer) and lots loaded cleanly."""
+    """Masters, orders, formulations, equipment (incl. a durometer) and lots loaded cleanly."""
+    load_masters(pipe)
     assert load(pipe, "production_orders", [order(1), order(2, compound_code="CMP-102")]).succeeded
     assert load(pipe, "formulations", [formulation(),
                                        formulation("F-CMP102-V01", compound_code="CMP-102")]

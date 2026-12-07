@@ -1,9 +1,10 @@
 """Record-level validation: missing values, types, dates, ranges, categories, duplicates."""
 import pandas as pd
-from conftest import batch, formulation, order
+from conftest import batch, formulation, master_keys, order
 
 from compound_intelligence.core.schemas import DATASETS
-from compound_intelligence.data.validation import ReferenceContext, validate
+from compound_intelligence.data.validation import ReferenceContext
+from compound_intelligence.data.validation import validate as _validate
 
 
 def frame(rows, dataset):
@@ -16,8 +17,14 @@ def rules(result, severity=None):
             if severity is None or i.severity == severity]
 
 
+def validate(spec, frame, ctx=None):
+    """Validation with the test masters (compounds, customers, materials) already loaded."""
+    return _validate(spec, frame, ctx or ReferenceContext(keys=master_keys()))
+
+
 def ctx_full():
-    return ReferenceContext(keys={"production_orders": {"PO-2025-0001"},
+    return ReferenceContext(keys={**master_keys(),
+                                  "production_orders": {"PO-2025-0001"},
                                   "formulations": {"F-CMP101-V01"},
                                   "equipment": {"MIX-01", "DUR-01"}},
                             formulations={"F-CMP101-V01": {"compound_code": "CMP-101",
@@ -32,16 +39,16 @@ def test_missing_value_severity_follows_field_rules():
     rows = [order(1, order_id=""),                 # key -> error
             order(2, order_date=""),               # required date -> error
             order(3, due_date=""),                 # flagged -> warning
-            order(4, customer_code=""),            # optional -> info
+            order(4, customer_code=""),            # flagged reference -> warning
             order(5, priority="")]                 # label -> info
     res = validate(DATASETS["production_orders"], frame(rows, "production_orders"))
     r = rules(res)
     assert (1, "MISSING_KEY", "order_id") in r
     assert (2, "MISSING_REQUIRED", "order_date") in r
     assert (3, "MISSING_VALUE", "due_date") in r
-    assert (4, "MISSING_OPTIONAL", "customer_code") in r
+    assert (4, "MISSING_VALUE", "customer_code") in r
     assert (5, "MISSING_OPTIONAL", "priority") in r
-    assert [res.status_for(i) for i in range(5)] == ["Error", "Error", "Warning", "Valid",
+    assert [res.status_for(i) for i in range(5)] == ["Error", "Error", "Warning", "Warning",
                                                      "Valid"]
 
 

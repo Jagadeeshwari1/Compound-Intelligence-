@@ -40,6 +40,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from compound_intelligence.core import config
 from compound_intelligence.core.reference_context import ReferenceContext
 from compound_intelligence.core.schemas import DATASETS, PROCESSING_ORDER, DatasetSpec
+from compound_intelligence.db import migrations
+from compound_intelligence.db.app_tables import build_app_tables
 
 
 class DatabaseError(Exception):
@@ -78,7 +80,12 @@ class Database:
         self.metadata = MetaData()
         self._build_schema()
         try:
+            migrations.check(self.engine)
+        except migrations.SchemaVersionError as exc:
+            raise DatabaseError(str(exc)) from exc
+        try:
             self.metadata.create_all(self.engine)
+            migrations.record(self.engine, self.schema_version)
         except SQLAlchemyError as exc:
             raise DatabaseError(f"Could not create the database tables: {exc}") from exc
 
@@ -217,7 +224,12 @@ class Database:
                 Column("dq_notes", Text),
                 Column("loaded_at", DateTime, nullable=False),
                 *[Index(f"ix_{spec.clean_table}_{c}", c) for c in spec.indexes],
+                *[UniqueConstraint(*cols, name=f"uq_{spec.clean_table}_{'_'.join(cols)}")
+                  for cols in spec.unique_together],
             )
+
+        self.schema_version = migrations.build_version_table(md)
+        self.app = build_app_tables(md)
 
     # ------------------------------------------------------------------ helpers
     def connect(self):
@@ -369,6 +381,22 @@ class Database:
                 ctx.lots[r["lot_id"]] = {"material_code": r["material_code"],
                                          "qc_status": r["qc_status"],
                                          "received_date": as_dt(r["received_date"])}
+            t = self.clean["materials"]
+            for r in c.execute(select(t.c.material_code, t.c.material_category)).mappings():
+                ctx.materials[r["material_code"]] = {"material_category": r["material_category"]}
+            t = self.clean["equipment"]
+            for r in c.execute(select(t.c.machine_id, t.c.install_date)).mappings():
+                ctx.equipment[r["machine_id"]] = {"install_date": as_dt(r["install_date"])}
+            for key in PROCESSING_ORDER:
+                spec = DATASETS[key]
+                table = self.clean[key]
+                for cols in spec.unique_together:
+                    sel = select(table.c[spec.primary_key], *[table.c[col] for col in cols])
+                    found = ctx.natural_keys.setdefault(key, {})
+                    for r in c.execute(sel):
+                        nk = tuple(v.isoformat() if isinstance(v, (date, datetime)) else v
+                                   for v in r[1:])
+                        found[nk] = r[0]
         return ctx
 
     def read_df(self, table_name: str, where: dict | None = None,
@@ -443,4 +471,5 @@ class Database:
                 c.execute(text(f'DROP TABLE IF EXISTS "{name}"'))
         self.metadata.drop_all(self.engine)
         self.metadata.create_all(self.engine)
+        migrations.record(self.engine, self.schema_version)
         self.audit("DATABASE_RESET", "All tables were cleared and recreated.", actor=actor)

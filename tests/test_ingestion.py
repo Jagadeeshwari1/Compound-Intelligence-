@@ -81,7 +81,7 @@ def test_ambiguous_duplicate_meaning_columns_rejected():
     assert not hm.ok and "order_id" in hm.conflicts
 
 
-def test_pipeline_rejects_wrong_dataset_file_and_preserves_raw(pipe, db):
+def test_pipeline_rejects_wrong_dataset_file_and_preserves_raw(masters_loaded, pipe, db):
     # A batches file uploaded as "production orders": columns don't match
     s = pipe.process("production_orders", "batches.csv", to_csv([batch()]))
     assert s.status == "Rejected"
@@ -98,7 +98,7 @@ def test_pipeline_rejects_non_csv_without_storing(pipe, db):
     assert db.import_history_df().empty
 
 
-def test_ingestion_end_to_end_loads_and_preserves_file(pipe, db, storage):
+def test_ingestion_end_to_end_loads_and_preserves_file(masters_loaded, pipe, db, storage):
     s = load(pipe, "production_orders", [order(1), order(2)])
     assert s.succeeded and s.rows_loaded == 2
     imp = db.get_import(s.import_id)

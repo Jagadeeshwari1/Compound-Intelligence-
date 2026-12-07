@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 import pandas as pd
 
 from compound_intelligence.core import units
+from compound_intelligence.core.schemas import LAB_TEST_SPECS
 from compound_intelligence.core.parsing import clean_text, normalize_category, parse_datetime, parse_number
 from compound_intelligence.core.reference_context import ReferenceContext  # noqa: F401 (re-export)
 from compound_intelligence.core.schemas import ALLOW, FLAG, LABEL, REJECT, DatasetSpec, FieldSpec, get_dataset
@@ -47,6 +48,8 @@ RULE_DESCRIPTIONS = {
     "REFERENCE_CONSISTENCY": "Linked records may be inconsistent",
     "QUANTITY_LOGIC": "Quantities are inconsistent",
     "DURATION": "Unusual duration",
+    "DUPLICATE_NATURAL_KEY": "Another record already uses the same business key",
+    "SPEC_LOGIC": "Specification limits are inconsistent",
 }
 
 
@@ -350,7 +353,49 @@ def validate(spec: DatasetSpec, frame: pd.DataFrame, context: ReferenceContext |
         if first in key_conflicts:
             key_conflicts.add(dup)
 
+    issues.extend(_natural_key_rules(spec, parsed_rows, row_numbers, exact_dupe_of, context))
     return ValidationResult(issues, row_numbers, exact_dupe_of, key_conflicts)
+
+
+def _natural_key_rules(spec, parsed_rows, row_numbers, exact_dupe_of, ctx) -> list[Issue]:
+    """Business keys besides the primary key must be unique (e.g. one version 3 per compound).
+
+    Rows sharing a primary key are handled by the duplicate rules above; here only rows with
+    *different* primary keys but the same business key are reported, as errors, because a
+    person has to decide which record is right.
+    """
+    out: list[Issue] = []
+    pk = spec.primary_key
+    for cols in spec.unique_together:
+        labels = " + ".join(spec.get(c).label for c in cols)
+        seen: dict[tuple, list[int]] = {}
+        loaded = ctx.natural_keys.get(spec.key, {})
+        for idx, p in parsed_rows.items():
+            if idx in exact_dupe_of:
+                continue
+            nk = tuple(p.get(c) for c in cols)
+            if any(v is None for v in nk) or p.get(pk) is None:
+                continue
+            nk = tuple(v.date().isoformat() if isinstance(v, datetime) else v for v in nk)
+            seen.setdefault(nk, []).append(idx)
+            other = loaded.get(nk)
+            if other is not None and other != p.get(pk):
+                out.append(Issue(row_numbers[idx], p.get(pk), cols[0], "DUPLICATE_NATURAL_KEY",
+                                 ERROR, f"{labels} {nk} is already used by {other}, which is "
+                                 "loaded. A person must decide which record is correct.",
+                                 str(nk)))
+        for nk, idxs in seen.items():
+            keys = {parsed_rows[i].get(pk) for i in idxs}
+            if len(keys) < 2:
+                continue
+            rows = ", ".join(str(row_numbers[i]) for i in idxs)
+            for i in idxs:
+                out.append(Issue(row_numbers[i], parsed_rows[i].get(pk), cols[0],
+                                 "DUPLICATE_NATURAL_KEY", ERROR,
+                                 f"{labels} {nk} appears on rows {rows} under different IDs "
+                                 f"({', '.join(sorted(keys))}). A person must decide which is "
+                                 "correct.", str(nk)))
+    return out
 
 
 # ---------------------------------------------------------------------------------------
@@ -363,8 +408,8 @@ def _cross_field_rules(spec, frame, parsed_rows, row_numbers, ctx: ReferenceCont
         row = row_numbers[idx]
         key = p.get(spec.primary_key)
 
-        def add(field_name, rule, sev, msg, observed=None):
-            out.append(Issue(row, key, field_name, rule, sev, msg, observed))
+        def add(field_name, rule, sev, msg, observed=None, _row=row, _key=key):
+            out.append(Issue(_row, _key, field_name, rule, sev, msg, observed))
 
         if spec.key == "production_orders":
             if p.get("order_date") and p.get("due_date") and p["due_date"] < p["order_date"]:
@@ -382,6 +427,13 @@ def _cross_field_rules(spec, frame, parsed_rows, row_numbers, ctx: ReferenceCont
             if qr is not None and qh is not None and qh > qr + 1e-6:
                 add("quantity_on_hand", "QUANTITY_LOGIC", WARNING,
                     f"Quantity on hand ({qh:g} kg) is more than the quantity received ({qr:g} kg).")
+            mat = ctx.materials.get(p.get("material_code")) if p.get("material_code") else None
+            if mat and p.get("material_category") and mat.get("material_category") and \
+                    mat["material_category"] != p["material_category"]:
+                add("material_category", "REFERENCE_CONSISTENCY", WARNING,
+                    f"Material {p['material_code']} is a {mat['material_category']} in the "
+                    f"materials master, but this lot says {p['material_category']}.",
+                    p["material_category"])
 
         elif spec.key == "equipment":
             last, nxt, inst = (p.get("last_maintenance_date"), p.get("next_maintenance_due"),
@@ -438,6 +490,30 @@ def _cross_field_rules(spec, frame, parsed_rows, row_numbers, ctx: ReferenceCont
                     f"Order {oid} is for compound {order['compound_code']}, but the batch made "
                     f"{comp}.", comp)
 
+        elif spec.key == "spec_limits":
+            out.extend(_spec_limit_rules(p, row, key))
+
+        elif spec.key == "maintenance_events":
+            start, end, down = p.get("start_time"), p.get("end_time"), p.get("downtime_hours")
+            if start and end and end < start:
+                add("end_time", "DATE_LOGIC", ERROR,
+                    f"End time {end:%Y-%m-%d %H:%M} is before start time "
+                    f"{start:%Y-%m-%d %H:%M}.")
+            elif start and end:
+                hours = (end - start).total_seconds() / 3600
+                if down is not None and down > hours + 0.05:
+                    add("downtime_hours", "QUANTITY_LOGIC", WARNING,
+                        f"Downtime of {down:g} h is longer than the event itself "
+                        f"({hours:.1f} h).", f"{down:g}")
+                if hours > 24 * 7:
+                    add("end_time", "DURATION", WARNING,
+                        f"Event lasted {hours / 24:.1f} days, which is unusually long.")
+            mach = ctx.equipment.get(p.get("machine_id")) if p.get("machine_id") else None
+            if mach and start and mach.get("install_date") and start < mach["install_date"]:
+                add("start_time", "REFERENCE_CONSISTENCY", WARNING,
+                    f"Event starts before machine {p['machine_id']} was installed "
+                    f"({mach['install_date']:%Y-%m-%d}).")
+
         elif spec.key == "lab_tests":
             bid, tdate = p.get("batch_id"), p.get("test_date")
             batch = ctx.batches.get(bid) if bid else None
@@ -462,4 +538,36 @@ def _cross_field_rules(spec, frame, parsed_rows, row_numbers, ctx: ReferenceCont
             if lot and rec_at and lot.get("received_date") and rec_at < lot["received_date"]:
                 add("recorded_at", "REFERENCE_CONSISTENCY", WARNING,
                     f"Material was recorded as used before lot {lot_id} was received.")
+    return out
+
+
+def _spec_limit_rules(p: dict, row: int, key: str | None) -> list[Issue]:
+    out: list[Issue] = []
+    lo, tgt, hi = p.get("lower_limit"), p.get("target"), p.get("upper_limit")
+    test, unit = p.get("test_type"), p.get("unit")
+
+    def add(field_name, sev, msg, observed=None):
+        out.append(Issue(row, key, field_name, "SPEC_LOGIC", sev, msg, observed))
+
+    if lo is None and hi is None:
+        add("lower_limit", ERROR, "A specification needs a lower limit, an upper limit, or both.")
+    if lo is not None and hi is not None and lo > hi:
+        add("lower_limit", ERROR, f"Lower limit {lo:g} is above upper limit {hi:g}.", f"{lo:g}")
+    if tgt is not None and ((lo is not None and tgt < lo) or (hi is not None and tgt > hi)):
+        add("target", ERROR, f"Target {tgt:g} is outside its own limits.", f"{tgt:g}")
+    if test in LAB_TEST_SPECS:
+        kind, hmin, hmax, _, _ = LAB_TEST_SPECS[test]
+        std = units.standard_unit(kind)
+        if unit is not None and unit != std:
+            add("unit", ERROR, f"{test} limits must be given in {units.display(std) or std}, "
+                f"not '{unit}'. Convert the limits before loading.", unit)
+        for name, v in (("lower_limit", lo), ("target", tgt), ("upper_limit", hi)):
+            if v is not None and not (hmin <= v <= hmax):
+                add(name, ERROR, f"{test} limit {v:g} is not physically plausible "
+                    f"({hmin:g}–{hmax:g}).", f"{v:g}")
+    frm, to = p.get("effective_from"), p.get("effective_to")
+    if frm and to and to < frm:
+        out.append(Issue(row, key, "effective_to", "DATE_LOGIC", ERROR,
+                         f"Effective-to date {to:%Y-%m-%d} is before effective-from "
+                         f"{frm:%Y-%m-%d}."))
     return out

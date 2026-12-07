@@ -3,7 +3,7 @@ import json
 
 import pandas as pd
 import pytest
-from conftest import batch, lab_row, load, order
+from conftest import batch, lab_row, load, master_keys, order
 
 from compound_intelligence.core import units
 from compound_intelligence.core.schemas import DATASETS, NOT_RECORDED
@@ -19,11 +19,11 @@ def frame(rows, dataset):
 def run(rows, dataset, ctx=None):
     spec = DATASETS[dataset]
     f = frame(rows, dataset)
-    v = validate(spec, f, ctx)
+    v = validate(spec, f, ctx or ReferenceContext(keys=master_keys()))
     return v, clean(spec, f, v)
 
 
-CTX = ReferenceContext(keys={"production_orders": {"PO-2025-0001"},
+CTX = ReferenceContext(keys={**master_keys(), "production_orders": {"PO-2025-0001"},
                              "formulations": {"F-CMP101-V01"}, "equipment": {"MIX-01", "DUR-01"},
                              "production_batches": {"B-2025-00001"}})
 
@@ -128,7 +128,7 @@ def test_errors_and_duplicate_copies_are_quarantined_with_original_payload():
     assert json.loads(c.quarantined[1]["payload_json"])["order_date"] == "bad"
 
 
-def test_raw_records_preserved_verbatim_in_database(pipe, db):
+def test_raw_records_preserved_verbatim_in_database(masters_loaded, pipe, db):
     s = load(pipe, "production_orders", [order(1, priority=" high ", ordered_quantity="1,000")])
     assert s.succeeded
     raw = db.read_df("raw_production_orders")

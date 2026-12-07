@@ -1,14 +1,9 @@
 """Referential integrity across datasets and processing-order protection."""
 import pytest
-from conftest import batch, consumption, lab_row, load
+from conftest import batch, consumption, issues, lab_row, load
 from sqlalchemy.exc import IntegrityError
 
 from compound_intelligence.data.pipeline import STATUS_WAITING
-
-
-def issues(db, import_id, rule=None):
-    df = db.read_df("validation_issues", where={"import_id": import_id})
-    return df[df["rule_id"] == rule] if rule else df
 
 
 def test_child_dataset_waits_for_parent_data(pipe, db):

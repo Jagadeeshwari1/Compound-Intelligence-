@@ -1,4 +1,4 @@
-"""Dataset and field specifications — the single source of truth for Phase 1.
+"""Dataset and field specifications — the single source of truth.
 
 Every validation rule, cleaning rule, database column and UI description is derived from
 these specifications. All measurement limits are ILLUSTRATIVE ONLY: they express physical
@@ -66,6 +66,8 @@ class DatasetSpec:
     category_measurement: CategoryMeasurement | None = None
     approx_rows: int = 0
     indexes: tuple[str, ...] = field(default=())
+    # Natural keys that must be unique besides the primary key, e.g. (compound_code, version)
+    unique_together: tuple[tuple[str, ...], ...] = field(default=())
 
     @property
     def field_names(self) -> list[str]:
@@ -103,6 +105,80 @@ def _id(name, label, description="", **kw):
 # Dataset definitions
 # ---------------------------------------------------------------------------------------
 
+POLYMER_FAMILIES = ("NR", "SBR", "EPDM", "NBR", "CR", "BR")
+MATERIAL_CATEGORIES = ("Polymer", "Carbon Black", "Filler", "Plasticizer", "Activator",
+                       "Curative", "Accelerator", "Antioxidant", "Processing Aid")
+
+COMPOUNDS = DatasetSpec(
+    key="compounds",
+    label="Compounds",
+    description="Compound grades the plant makes: the master list every order, recipe, batch "
+                "and specification refers to.",
+    owner="R&D / compound development",
+    primary_key="compound_code",
+    sample_file="compounds.csv",
+    approx_rows=20,
+    fields=(
+        _id("compound_code", "Compound", "Compound grade, e.g. CMP-101",
+            aliases=("compound", "compound id", "grade")),
+        FieldSpec("compound_name", "Compound name", "text", missing_rule=FLAG,
+                  aliases=("name", "description")),
+        FieldSpec("polymer_family", "Polymer family", "category", missing_rule=FLAG,
+                  allowed=POLYMER_FAMILIES, aliases=("polymer",)),
+        FieldSpec("application", "Application", "category", missing_rule=ALLOW,
+                  allowed=("Seals", "Hoses", "Belts", "Mounts", "Profiles", "Other")),
+        FieldSpec("compound_status", "Status", "category", missing_rule=FLAG,
+                  allowed=("Active", "Inactive"), aliases=("status",)),
+    ),
+)
+
+CUSTOMERS = DatasetSpec(
+    key="customers",
+    label="Customers",
+    description="Customer accounts (fictional names) that place production orders.",
+    owner="Sales / customer service",
+    primary_key="customer_code",
+    sample_file="customers.csv",
+    approx_rows=45,
+    fields=(
+        _id("customer_code", "Customer", "Customer account, e.g. CUST-014",
+            aliases=("customer", "customer id", "account")),
+        FieldSpec("customer_name", "Customer name", "text", missing_rule=FLAG,
+                  aliases=("name",)),
+        FieldSpec("region", "Region", "category", missing_rule=ALLOW,
+                  allowed=("North", "South", "East", "West", "Export")),
+        FieldSpec("segment", "Segment", "category", missing_rule=ALLOW,
+                  allowed=("Automotive", "Industrial", "Construction", "Consumer")),
+    ),
+)
+
+MATERIALS = DatasetSpec(
+    key="materials",
+    label="Raw Materials",
+    description="Raw-material master: what each material code is, its reorder point and "
+                "supplier lead time.",
+    owner="Inventory / material planning",
+    primary_key="material_code",
+    sample_file="materials.csv",
+    approx_rows=22,
+    fields=(
+        _id("material_code", "Material code", "e.g. RM-NR-SMR20", aliases=("material",)),
+        FieldSpec("material_name", "Material name", "text", missing_rule=FLAG,
+                  aliases=("name",)),
+        FieldSpec("material_category", "Category", "category", missing_rule=FLAG,
+                  allowed=MATERIAL_CATEGORIES, aliases=("category",)),
+        FieldSpec("reorder_point_kg", "Reorder point (kg)", "float", missing_rule=ALLOW,
+                  hard_min=0, hard_max=1_000_000, soft_min=0, soft_max=50_000,
+                  aliases=("reorder point",)),
+        FieldSpec("lead_time_days", "Lead time (days)", "int", missing_rule=ALLOW,
+                  hard_min=0, hard_max=365, soft_min=1, soft_max=90, aliases=("lead time",)),
+        FieldSpec("shelf_life_days", "Shelf life (days)", "int", missing_rule=ALLOW,
+                  hard_min=1, hard_max=3650, soft_min=90, soft_max=1095,
+                  aliases=("shelf life",)),
+    ),
+)
+
+
 PRODUCTION_ORDERS = DatasetSpec(
     key="production_orders",
     label="Production Orders",
@@ -111,14 +187,15 @@ PRODUCTION_ORDERS = DatasetSpec(
     primary_key="order_id",
     sample_file="production_orders.csv",
     approx_rows=300,
-    indexes=("compound_code",),
+    depends_on=("customers", "compounds"),
+    indexes=("compound_code", "customer_code"),
     fields=(
         _id("order_id", "Order ID", "Production order identifier, e.g. PO-2025-0001",
             aliases=("order id", "order no", "order number", "production order", "po number")),
-        FieldSpec("customer_code", "Customer", "text", "Customer account code",
-                  aliases=("customer", "customer id")),
+        _id("customer_code", "Customer", "Customer account code", missing_rule=FLAG,
+            references=("customers", "customer_code"), aliases=("customer", "customer id")),
         _id("compound_code", "Compound", "Compound ordered, e.g. CMP-101",
-            aliases=("compound", "compound id")),
+            references=("compounds", "compound_code"), aliases=("compound", "compound id")),
         FieldSpec("ordered_quantity", "Ordered quantity", "float", "Quantity ordered",
                   missing_rule=FLAG, kind="mass", unit_field="quantity_unit",
                   hard_min=0, hard_min_exclusive=True, hard_max=100000,
@@ -145,11 +222,14 @@ FORMULATIONS = DatasetSpec(
     primary_key="formulation_id",
     sample_file="formulations.csv",
     approx_rows=100,
+    depends_on=("compounds",),
     indexes=("compound_code",),
+    unique_together=(("compound_code", "version"),),
     fields=(
         _id("formulation_id", "Formulation ID", "Formulation version, e.g. F-CMP101-V03",
             aliases=("formulation", "formulation id", "recipe id")),
-        _id("compound_code", "Compound", "Compound this recipe produces", aliases=("compound",)),
+        _id("compound_code", "Compound", "Compound this recipe produces",
+            references=("compounds", "compound_code"), aliases=("compound",)),
         FieldSpec("version", "Version", "int", missing_rule=REJECT, hard_min=1, hard_max=99,
                   aliases=("version number", "rev")),
         FieldSpec("formulation_status", "Status", "category", missing_rule=REJECT,
@@ -158,7 +238,7 @@ FORMULATIONS = DatasetSpec(
         FieldSpec("effective_date", "Effective date", "date", missing_rule=REJECT,
                   future_allowed=True),
         FieldSpec("polymer_type", "Polymer type", "category", missing_rule=FLAG,
-                  allowed=("NR", "SBR", "EPDM", "NBR", "CR", "BR")),
+                  allowed=POLYMER_FAMILIES),
         FieldSpec("polymer_phr", "Polymer (phr)", "float", soft_min=100, soft_max=100, **PHR),
         FieldSpec("carbon_black_phr", "Carbon black (phr)", "float", soft_min=0, soft_max=120, **PHR),
         FieldSpec("filler_phr", "Mineral filler (phr)", "float", soft_min=0, soft_max=150, **PHR),
@@ -221,15 +301,16 @@ INVENTORY_LOTS = DatasetSpec(
     primary_key="lot_id",
     sample_file="inventory_lots.csv",
     approx_rows=500,
+    depends_on=("materials",),
     indexes=("material_code",),
     fields=(
         _id("lot_id", "Lot ID", "Material lot, e.g. LOT-24-00001",
             aliases=("lot", "lot id", "lot number", "material lot")),
-        _id("material_code", "Material code", "e.g. RM-NR-SMR20", aliases=("material",)),
+        _id("material_code", "Material code", "e.g. RM-NR-SMR20",
+            references=("materials", "material_code"), aliases=("material",)),
         FieldSpec("material_name", "Material name", "text"),
         FieldSpec("material_category", "Category", "category", missing_rule=FLAG,
-                  allowed=("Polymer", "Carbon Black", "Filler", "Plasticizer", "Activator",
-                           "Curative", "Accelerator", "Antioxidant", "Processing Aid")),
+                  allowed=MATERIAL_CATEGORIES),
         FieldSpec("supplier_code", "Supplier", "text", aliases=("supplier",)),
         FieldSpec("received_date", "Received date", "date", missing_rule=REJECT),
         FieldSpec("expiry_date", "Expiry date", "date", missing_rule=FLAG, future_allowed=True),
@@ -254,14 +335,15 @@ PRODUCTION_BATCHES = DatasetSpec(
     primary_key="batch_id",
     sample_file="production_batches.csv",
     approx_rows=1000,
-    depends_on=("production_orders", "formulations", "equipment"),
+    depends_on=("compounds", "production_orders", "formulations", "equipment"),
     indexes=("order_id", "formulation_id", "machine_id", "compound_code", "start_time"),
     fields=(
         _id("batch_id", "Batch ID", "Batch identifier, e.g. B-2025-00001",
             aliases=("batch", "batch id", "batch no", "batch number")),
         _id("order_id", "Order ID", references=("production_orders", "order_id"),
             aliases=("order", "order id", "production order")),
-        _id("compound_code", "Compound", aliases=("compound",)),
+        _id("compound_code", "Compound", references=("compounds", "compound_code"),
+            aliases=("compound",)),
         _id("formulation_id", "Formulation ID", references=("formulations", "formulation_id"),
             aliases=("formulation", "formulation id", "recipe id")),
         _id("machine_id", "Machine ID", references=("equipment", "machine_id"),
@@ -344,7 +426,7 @@ MATERIAL_CONSUMPTION = DatasetSpec(
     primary_key="consumption_id",
     sample_file="material_consumption.csv",
     approx_rows=3000,
-    depends_on=("production_batches", "inventory_lots"),
+    depends_on=("production_batches", "inventory_lots", "materials"),
     indexes=("batch_id", "lot_id", "material_code"),
     fields=(
         _id("consumption_id", "Consumption ID", "e.g. MC-000001",
@@ -353,7 +435,8 @@ MATERIAL_CONSUMPTION = DatasetSpec(
             aliases=("batch", "batch id")),
         _id("lot_id", "Lot ID", references=("inventory_lots", "lot_id"),
             aliases=("lot", "lot id", "material lot")),
-        _id("material_code", "Material code", aliases=("material",)),
+        _id("material_code", "Material code", references=("materials", "material_code"),
+            aliases=("material",)),
         FieldSpec("quantity_used", "Quantity used", "float", missing_rule=FLAG, kind="mass",
                   unit_field="quantity_unit", hard_min=0, hard_min_exclusive=True,
                   hard_max=5000, soft_min=0.1, soft_max=400, aliases=("quantity",)),
@@ -362,9 +445,78 @@ MATERIAL_CONSUMPTION = DatasetSpec(
     ),
 )
 
+SPEC_LIMITS = DatasetSpec(
+    key="spec_limits",
+    label="Specification Limits",
+    description="Acceptance limits for each compound and lab test, with the dates each "
+                "version is valid. Lab results are judged against the version in force on "
+                "the test date. ILLUSTRATIVE limits only.",
+    owner="Quality",
+    primary_key="spec_id",
+    sample_file="spec_limits.csv",
+    approx_rows=124,
+    depends_on=("compounds",),
+    indexes=("compound_code", "test_type"),
+    unique_together=(("compound_code", "test_type", "effective_from"),),
+    fields=(
+        _id("spec_id", "Spec ID", "Specification line, e.g. SPEC-0001",
+            aliases=("spec id", "specification id")),
+        _id("compound_code", "Compound", references=("compounds", "compound_code"),
+            aliases=("compound",)),
+        FieldSpec("test_type", "Test type", "category", missing_rule=REJECT,
+                  allowed=tuple(LAB_TEST_SPECS), category_strict=True,
+                  aliases=("test", "property")),
+        FieldSpec("lower_limit", "Lower limit", "float", missing_rule=ALLOW,
+                  aliases=("lower", "min", "lsl")),
+        FieldSpec("target", "Target", "float", missing_rule=ALLOW, aliases=("nominal",)),
+        FieldSpec("upper_limit", "Upper limit", "float", missing_rule=ALLOW,
+                  aliases=("upper", "max", "usl")),
+        FieldSpec("unit", "Unit", "category", missing_rule=REJECT, category_strict=True,
+                  allowed=("Shore A", "MPa", "%", "MU", "-", "min")),
+        FieldSpec("effective_from", "Effective from", "date", missing_rule=REJECT,
+                  future_allowed=True, aliases=("valid from",)),
+        FieldSpec("effective_to", "Effective to", "date", missing_rule=ALLOW,
+                  future_allowed=True, aliases=("valid to",)),
+    ),
+)
+
+MAINTENANCE_EVENTS = DatasetSpec(
+    key="maintenance_events",
+    label="Maintenance Events",
+    description="Preventive, corrective and calibration work and breakdowns, one row per "
+                "event, with the downtime each caused.",
+    owner="Maintenance",
+    primary_key="event_id",
+    sample_file="maintenance_events.csv",
+    approx_rows=600,
+    depends_on=("equipment",),
+    indexes=("machine_id", "start_time", "event_type"),
+    fields=(
+        _id("event_id", "Event ID", "Maintenance event, e.g. ME-000001",
+            aliases=("event id", "work order", "work order id")),
+        _id("machine_id", "Machine ID", references=("equipment", "machine_id"),
+            aliases=("machine", "asset id", "equipment id")),
+        FieldSpec("event_type", "Event type", "category", missing_rule=REJECT,
+                  allowed=("Preventive", "Corrective", "Calibration", "Breakdown",
+                           "Inspection"), category_strict=True, aliases=("type",)),
+        FieldSpec("start_time", "Start time", "datetime", missing_rule=REJECT,
+                  aliases=("start",)),
+        FieldSpec("end_time", "End time", "datetime", missing_rule=FLAG, aliases=("end",)),
+        FieldSpec("downtime_hours", "Downtime (h)", "float", missing_rule=FLAG,
+                  hard_min=0, hard_max=2000, soft_min=0, soft_max=72,
+                  aliases=("downtime",)),
+        FieldSpec("failure_category", "Failure category", "category", missing_rule=ALLOW,
+                  allowed=("Mechanical", "Electrical", "Hydraulic", "Sensor",
+                           "Temperature Control", "Other")),
+        FieldSpec("technician_id", "Technician", "text", aliases=("technician",)),
+        FieldSpec("description", "Description", "text", aliases=("notes",)),
+    ),
+)
+
 # Processing order respects dependencies (parents first)
 DATASETS: dict[str, DatasetSpec] = {
-    d.key: d for d in (PRODUCTION_ORDERS, FORMULATIONS, EQUIPMENT, INVENTORY_LOTS,
+    d.key: d for d in (COMPOUNDS, CUSTOMERS, MATERIALS, EQUIPMENT, FORMULATIONS, SPEC_LIMITS,
+                       PRODUCTION_ORDERS, INVENTORY_LOTS, MAINTENANCE_EVENTS,
                        PRODUCTION_BATCHES, LAB_TESTS, MATERIAL_CONSUMPTION)
 }
 PROCESSING_ORDER = list(DATASETS)
