@@ -293,3 +293,32 @@ def residual_by_mixer(daily: pd.DataFrame, half: float, unit: str, title: str) -
     fig = style_figure(fig, 360)
     fig.update_layout(showlegend=True, margin=dict(t=86))
     return fig
+
+
+# ---------------------------------------------------------------------- executive overview
+
+def output_bars(df: pd.DataFrame, freq: str, title: str) -> go.Figure:
+    fig = go.Figure(go.Bar(
+        x=df["period"], y=_tonnes(df["good_kg"].fillna(0)), marker_color=BLUE,
+        hovertemplate="%{x|%d %b %Y}<br>Good output: %{y:,.1f} t<extra></extra>"))
+    fig.update_layout(title=title, bargap=0.3)
+    fig.update_yaxes(title="tonnes of good output")
+    fig.update_xaxes(title=_period_label(freq))
+    return style_figure(fig, 300)
+
+
+def fpy_line(df: pd.DataFrame, freq: str, target: float, title: str) -> go.Figure:
+    d = df.dropna(subset=["fpy"])
+    fig = go.Figure(go.Scatter(
+        x=d["period"], y=d["fpy"], mode="lines+markers", line=dict(color=BLUE, width=2),
+        marker=dict(size=8, color=BLUE), customdata=d["judged"],
+        hovertemplate="%{x|%d %b %Y}<br>First-pass yield: %{y:.1f}% "
+                      "(%{customdata:.0f} batches)<extra></extra>"))
+    fig.add_hline(y=target, line_dash="dash", line_color=REFERENCE, line_width=1.5,
+                  annotation_text=f"on track at {target:g}%", annotation_position="bottom left",
+                  annotation_font_color=REFERENCE)
+    low = min(d["fpy"].min() if len(d) else target, target)
+    fig.update_layout(title=title)
+    fig.update_yaxes(title="% passed first time", range=[max(0, low - 5), 100.5])
+    fig.update_xaxes(title=_period_label(freq))
+    return style_figure(fig, 300)

@@ -96,8 +96,9 @@ def _team_label(r) -> str:
 def filter_alerts(alerts: pd.DataFrame) -> pd.DataFrame:
     with st.container(border=True):
         c1, c2, c3, c4, c5 = st.columns([1.5, 1.4, 1.2, 1.2, 1.4])
-        status = c1.multiselect("Status", list(ALERT_STATUSES),
-                                default=list(permissions.OPEN), key="af_status")
+        if "af_status" not in st.session_state:
+            st.session_state["af_status"] = list(permissions.OPEN)
+        status = c1.multiselect("Status", list(ALERT_STATUSES), key="af_status")
         cats = c2.multiselect("Category", list(ALERT_CATEGORIES), key="af_cat",
                               placeholder="All categories")
         prios = c3.multiselect("Priority", ["High", "Medium", "Low"], key="af_prio",

@@ -341,6 +341,11 @@ def format_value(value: float | None, unit: str) -> str:
     return f"{value:,.0f}"
 
 
+# KPIs this module calculates (the registry also holds quality, inventory, equipment,
+# predictive and alert KPIs, calculated by compound_intelligence.overview)
+OPERATIONS_KPIS = ["good_output", "batches_completed", "plan_attainment", "on_time_rate",
+                   "avg_cycle_min", "rework_scrap_rate", "downtime_hours", "availability",
+                   "utilization"]
 KPI_CARDS = ["good_output", "batches_completed", "plan_attainment", "on_time_rate",
              "avg_cycle_min", "rework_scrap_rate", "downtime_hours", "availability"]
 

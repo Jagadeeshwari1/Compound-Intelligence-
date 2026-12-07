@@ -114,7 +114,7 @@ def test_period_metrics_by_hand(data):
 
 
 def test_kpi_values_by_hand(data):
-    v = {k.key: k.value for k in ops.kpis(data, PERIOD, list(KPIS))}
+    v = {k.key: k.value for k in ops.kpis(data, PERIOD, ops.OPERATIONS_KPIS)}
     assert v["good_output"] == 650
     assert v["batches_completed"] == 4
     assert v["plan_attainment"] == pytest.approx(650 / 1500 * 100)
@@ -254,7 +254,7 @@ def test_previous_period_and_description():
 
 def test_empty_selection_is_handled_everywhere(data):
     f = Filters(start=PERIOD.start, end=PERIOD.end, compounds=("CMP-999",))
-    results = ops.kpis(data, f, list(KPIS))
+    results = ops.kpis(data, f, ops.OPERATIONS_KPIS)
     by = {k.key: k for k in results}
     assert by["good_output"].value is None and by["good_output"].status == NO_DATA
     assert by["good_output"].value_text == "—"
