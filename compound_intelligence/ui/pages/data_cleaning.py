@@ -7,8 +7,10 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from ... import reporting, units
-from ...schemas import DATASETS, PROCESSING_ORDER
+from compound_intelligence.core import units
+from compound_intelligence.core.schemas import DATASETS, PROCESSING_ORDER
+from compound_intelligence.data import reporting
+
 from .. import components as ui
 
 REVIEW_STATUSES = ["Pending review", "Under review", "Resolved – corrected file will be uploaded",
@@ -33,7 +35,7 @@ def _changes_tab(db) -> None:
     kinds = st.multiselect("Type of change", sorted(t["transformation"].unique()),
                            key="clean_kind", placeholder="All types")
     view = (t[t["transformation"].isin(kinds)] if kinds else t).copy()
-    view["field"] = [reporting.field_label(d, f) for d, f in zip(view["dataset"], view["field"])]
+    view["field"] = [reporting.field_label(d, f) for d, f in zip(view["dataset"], view["field"], strict=True)]
     view = view[["source_row_number", "record_key", "field", "transformation", "original_value",
                  "new_value"]].rename(columns={
                      "source_row_number": "Row in file", "record_key": "Record",

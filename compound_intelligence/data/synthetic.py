@@ -674,7 +674,7 @@ LAB_HEADER_STYLE = {"test_id": "Test ID", "batch_id": "Batch ID", "test_type": "
 
 
 def write_csvs(out_dir: Path, seed: int = 42) -> dict[str, int]:
-    from .schemas import DATASETS
+    from compound_intelligence.core.schemas import DATASETS
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

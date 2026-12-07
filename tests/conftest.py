@@ -11,9 +11,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from compound_intelligence.database import Database  # noqa: E402
-from compound_intelligence.pipeline import Pipeline  # noqa: E402
-from compound_intelligence.schemas import DATASETS  # noqa: E402
+from compound_intelligence.core.schemas import DATASETS  # noqa: E402
+from compound_intelligence.data.pipeline import Pipeline  # noqa: E402
+from compound_intelligence.db.database import Database  # noqa: E402
 
 
 def to_csv(rows: list[dict], columns: list[str] | None = None) -> bytes:

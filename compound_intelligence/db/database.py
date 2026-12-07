@@ -12,15 +12,34 @@ from datetime import date, datetime
 from typing import Iterable
 
 import pandas as pd
-from sqlalchemy import (Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer,
-                        MetaData, String, Table, Text, UniqueConstraint, create_engine, event,
-                        func, inspect, select, text, update)
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+    create_engine,
+    event,
+    func,
+    inspect,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import config
-from .schemas import DATASETS, PROCESSING_ORDER, DatasetSpec
-from .validation import ReferenceContext
+from compound_intelligence.core import config
+from compound_intelligence.core.reference_context import ReferenceContext
+from compound_intelligence.core.schemas import DATASETS, PROCESSING_ORDER, DatasetSpec
 
 
 class DatabaseError(Exception):

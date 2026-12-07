@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 SAMPLE_DATA_DIR = PROJECT_ROOT / "data" / "sample"
 
 APP_NAME = "Compound Intelligence"

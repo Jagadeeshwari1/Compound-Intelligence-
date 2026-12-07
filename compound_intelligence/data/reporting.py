@@ -6,9 +6,9 @@ import io
 
 import pandas as pd
 
-from . import config
-from .schemas import DATASETS
-from .validation import RULE_DESCRIPTIONS
+from compound_intelligence.core import config
+from compound_intelligence.core.schemas import DATASETS
+from compound_intelligence.data.validation import RULE_DESCRIPTIONS
 
 ISSUE_COLUMNS = {
     "source_row_number": "Row in file",

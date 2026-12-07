@@ -3,7 +3,7 @@ import pytest
 from conftest import batch, consumption, lab_row, load
 from sqlalchemy.exc import IntegrityError
 
-from compound_intelligence.pipeline import STATUS_WAITING
+from compound_intelligence.data.pipeline import STATUS_WAITING
 
 
 def issues(db, import_id, rule=None):
@@ -50,7 +50,7 @@ def test_unmatched_batch_ids_in_lab_results(parents_loaded, db):
               lab_row(3, instrument_id="DUR-99")])
     assert s.rows_loaded == 2 and s.rows_quarantined == 1
     un = issues(db, s.import_id, "UNMATCHED_REFERENCE")
-    assert set(zip(un["field"], un["severity"])) == {("batch_id", "error"),
+    assert set(zip(un["field"], un["severity"], strict=True)) == {("batch_id", "error"),
                                                      ("instrument_id", "warning")}
 
 
@@ -81,5 +81,5 @@ def test_database_enforces_foreign_keys(parents_loaded, db):
 
 
 def db_spec(key):
-    from compound_intelligence.schemas import DATASETS
+    from compound_intelligence.core.schemas import DATASETS
     return DATASETS[key]

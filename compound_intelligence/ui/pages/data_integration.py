@@ -4,7 +4,8 @@ from __future__ import annotations
 import plotly.graph_objects as go
 import streamlit as st
 
-from ... import integration, reporting
+from compound_intelligence.data import integration, reporting
+
 from .. import components as ui
 
 OVERVIEW_LABELS = {

@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 from conftest import batch, consumption, lab_row, load
 
-from compound_intelligence import integration
+from compound_intelligence.data import integration
 
 
 @pytest.fixture

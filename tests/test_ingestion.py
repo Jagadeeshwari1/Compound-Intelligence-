@@ -2,9 +2,9 @@
 import pytest
 from conftest import batch, load, order, to_csv
 
-from compound_intelligence import ingestion
-from compound_intelligence.ingestion import IngestionError
-from compound_intelligence.schemas import DATASETS
+from compound_intelligence.core.schemas import DATASETS
+from compound_intelligence.data import ingestion
+from compound_intelligence.data.ingestion import IngestionError
 
 
 def test_reads_all_values_as_text_without_alteration():
@@ -30,7 +30,7 @@ def test_file_checks_reject_wrong_type_or_empty(name, size):
 
 
 def test_file_too_large(monkeypatch):
-    from compound_intelligence import config
+    from compound_intelligence.core import config
     monkeypatch.setattr(config, "MAX_UPLOAD_BYTES", 100)
     with pytest.raises(IngestionError, match="larger"):
         ingestion.check_file("a.csv", 101)

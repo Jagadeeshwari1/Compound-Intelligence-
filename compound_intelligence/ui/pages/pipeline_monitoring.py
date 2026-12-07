@@ -5,9 +5,10 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from ... import reporting
-from ...pipeline import STATUS_FAILED, STATUS_REJECTED
-from ...schemas import DATASETS, PROCESSING_ORDER
+from compound_intelligence.core.schemas import DATASETS, PROCESSING_ORDER
+from compound_intelligence.data import reporting
+from compound_intelligence.data.pipeline import STATUS_FAILED, STATUS_REJECTED
+
 from .. import components as ui
 
 

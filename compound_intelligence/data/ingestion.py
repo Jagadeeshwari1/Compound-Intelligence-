@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import config
-from .schemas import DatasetSpec
+from compound_intelligence.core import config
+from compound_intelligence.core.schemas import DatasetSpec
 
 
 class IngestionError(Exception):

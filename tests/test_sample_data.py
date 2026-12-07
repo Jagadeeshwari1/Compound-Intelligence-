@@ -3,10 +3,10 @@ import csv
 
 import pytest
 
-from compound_intelligence.database import Database
-from compound_intelligence.pipeline import Pipeline
-from compound_intelligence.schemas import DATASETS
-from compound_intelligence.synthetic import write_csvs
+from compound_intelligence.core.schemas import DATASETS
+from compound_intelligence.data.pipeline import Pipeline
+from compound_intelligence.data.synthetic import write_csvs
+from compound_intelligence.db.database import Database
 
 
 @pytest.fixture(scope="module")
@@ -49,7 +49,7 @@ def test_injected_errors_never_reach_clean_data(loaded):
     db, _, _, injected = loaded
     clean_keys = {k: set(db.clean_df(k)[DATASETS[k].primary_key]) for k in DATASETS}
     quarantined = db.read_df("quarantine_records")
-    q_keys = set(zip(quarantined["dataset"], quarantined["record_key"]))
+    q_keys = set(zip(quarantined["dataset"], quarantined["record_key"], strict=True))
     for item in injected:
         if item["expected_handling"].startswith("Error"):
             key = (item["dataset"], item["record_key"])

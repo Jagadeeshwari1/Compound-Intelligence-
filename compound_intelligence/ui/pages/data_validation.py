@@ -4,8 +4,9 @@ from __future__ import annotations
 import plotly.graph_objects as go
 import streamlit as st
 
-from ... import reporting
-from ...schemas import DATASETS
+from compound_intelligence.core.schemas import DATASETS
+from compound_intelligence.data import reporting
+
 from .. import components as ui
 
 

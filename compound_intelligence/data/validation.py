@@ -14,9 +14,10 @@ from datetime import datetime, timedelta
 
 import pandas as pd
 
-from . import units
-from .parsing import clean_text, normalize_category, parse_datetime, parse_number
-from .schemas import ALLOW, FLAG, LABEL, REJECT, DatasetSpec, FieldSpec, get_dataset
+from compound_intelligence.core import units
+from compound_intelligence.core.parsing import clean_text, normalize_category, parse_datetime, parse_number
+from compound_intelligence.core.reference_context import ReferenceContext  # noqa: F401 (re-export)
+from compound_intelligence.core.schemas import ALLOW, FLAG, LABEL, REJECT, DatasetSpec, FieldSpec, get_dataset
 
 ERROR, WARNING, INFO = "error", "warning", "info"
 SEVERITY_ORDER = {ERROR: 0, WARNING: 1, INFO: 2}
@@ -69,22 +70,6 @@ class Issue:
             "message": self.message,
             "observed_value": self.observed_value,
         }
-
-
-@dataclass
-class ReferenceContext:
-    """What is already loaded in the clean tables (used for cross-dataset checks)."""
-
-    keys: dict[str, set[str]] = field(default_factory=dict)
-    formulations: dict[str, dict] = field(default_factory=dict)
-    orders: dict[str, dict] = field(default_factory=dict)
-    batches: dict[str, dict] = field(default_factory=dict)
-    lots: dict[str, dict] = field(default_factory=dict)
-    quarantined_keys: dict[str, set[str]] = field(default_factory=dict)
-    now: datetime = field(default_factory=datetime.now)
-
-    def has(self, dataset: str, key: str) -> bool:
-        return key in self.keys.get(dataset, set())
 
 
 @dataclass

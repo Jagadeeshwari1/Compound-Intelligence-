@@ -5,8 +5,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from compound_intelligence import config  # noqa: E402
-from compound_intelligence.synthetic import write_csvs  # noqa: E402
+from compound_intelligence.core import config  # noqa: E402
+from compound_intelligence.data.synthetic import write_csvs  # noqa: E402
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)

@@ -11,7 +11,7 @@ import re
 
 import pandas as pd
 
-from .schemas import LAB_TEST_SPECS
+from compound_intelligence.core.schemas import LAB_TEST_SPECS
 
 LAB_SUFFIX = {t: re.sub(r"[^a-z0-9]+", "_", t.lower()).strip("_") for t in LAB_TEST_SPECS}
 

@@ -5,10 +5,10 @@ import pandas as pd
 import pytest
 from conftest import batch, lab_row, load, order
 
-from compound_intelligence import units
-from compound_intelligence.cleaning import clean
-from compound_intelligence.schemas import DATASETS, NOT_RECORDED
-from compound_intelligence.validation import ReferenceContext, validate
+from compound_intelligence.core import units
+from compound_intelligence.core.schemas import DATASETS, NOT_RECORDED
+from compound_intelligence.data.cleaning import clean
+from compound_intelligence.data.validation import ReferenceContext, validate
 
 
 def frame(rows, dataset):

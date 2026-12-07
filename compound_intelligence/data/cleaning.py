@@ -19,11 +19,11 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from . import units
-from .parsing import clean_text, format_date, format_datetime, is_missing, normalize_category, \
+from compound_intelligence.core import units
+from compound_intelligence.core.parsing import clean_text, format_date, format_datetime, is_missing, normalize_category, \
     parse_datetime, parse_number
-from .schemas import LABEL, NOT_RECORDED, DatasetSpec
-from .validation import ERROR, WARNING, ValidationResult, normalize_id
+from compound_intelligence.core.schemas import LABEL, NOT_RECORDED, DatasetSpec
+from compound_intelligence.data.validation import ERROR, WARNING, ValidationResult, normalize_id
 
 
 @dataclass

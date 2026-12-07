@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import streamlit as st
 
-from ... import config
-from ...schemas import DATASETS, PROCESSING_ORDER
+from compound_intelligence.core import config
+from compound_intelligence.core.schemas import DATASETS, PROCESSING_ORDER
+
 from .. import components as ui
 
 

@@ -6,9 +6,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from compound_intelligence import config  # noqa: E402
-from compound_intelligence.database import Database  # noqa: E402
-from compound_intelligence.pipeline import Pipeline  # noqa: E402
+from compound_intelligence.core import config  # noqa: E402
+from compound_intelligence.data.pipeline import Pipeline  # noqa: E402
+from compound_intelligence.db.database import Database  # noqa: E402
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)

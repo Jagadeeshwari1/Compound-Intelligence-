@@ -2,15 +2,15 @@
 from conftest import load, order, to_csv
 from sqlalchemy import inspect
 
-from compound_intelligence.database import Database
-from compound_intelligence.pipeline import STATUS_DUPLICATE, Pipeline
-from compound_intelligence.schemas import DATASETS
+from compound_intelligence.core.schemas import DATASETS
+from compound_intelligence.data.pipeline import STATUS_DUPLICATE, Pipeline
+from compound_intelligence.db.database import Database
 
 
 def test_layers_tables_keys_and_indexes_exist(db):
     insp = inspect(db.engine)
     tables = set(insp.get_table_names())
-    for key, spec in DATASETS.items():
+    for spec in DATASETS.values():
         assert {spec.raw_table, spec.validated_table, spec.clean_table} <= tables
         assert insp.get_pk_constraint(spec.clean_table)["constrained_columns"] == [spec.primary_key]
         idx_cols = {c for i in insp.get_indexes(spec.clean_table) for c in i["column_names"]}
@@ -113,7 +113,7 @@ def test_reset_keeps_preserved_files(pipe, db, storage):
 
 
 def test_reports_generate(pipe, db):
-    from compound_intelligence import reporting
+    from compound_intelligence.data import reporting
     s = load(pipe, "production_orders", [order(1), order(2, order_date="bad"),
                                          order(3, customer_code="=HYPERLINK(1)")])
     xlsx = reporting.import_report_xlsx(db, s.import_id)

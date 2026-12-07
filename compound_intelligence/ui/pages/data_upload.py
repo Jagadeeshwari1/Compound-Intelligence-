@@ -4,8 +4,9 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from ...ingestion import IngestionError
-from ...schemas import DATASETS, PROCESSING_ORDER
+from compound_intelligence.core.schemas import DATASETS, PROCESSING_ORDER
+from compound_intelligence.data.ingestion import IngestionError
+
 from .. import components as ui
 
 

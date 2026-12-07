@@ -15,10 +15,11 @@ from typing import Callable
 import pandas as pd
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import cleaning, config, ingestion, integration, validation
-from .database import Database, DatabaseError
-from .schemas import DATASETS, PROCESSING_ORDER, DatasetSpec, get_dataset
-from .validation import ERROR, INFO, WARNING, Issue
+from compound_intelligence.data import cleaning, ingestion, integration, validation
+from compound_intelligence.core import config
+from compound_intelligence.db.database import Database, DatabaseError
+from compound_intelligence.core.schemas import DATASETS, PROCESSING_ORDER, DatasetSpec, get_dataset
+from compound_intelligence.data.validation import ERROR, INFO, WARNING, Issue
 
 log = logging.getLogger(__name__)
 

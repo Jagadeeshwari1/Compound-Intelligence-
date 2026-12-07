@@ -5,9 +5,9 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from compound_intelligence.database import Database
-from compound_intelligence.pipeline import Pipeline
-from compound_intelligence.synthetic import write_csvs
+from compound_intelligence.data.pipeline import Pipeline
+from compound_intelligence.data.synthetic import write_csvs
+from compound_intelligence.db.database import Database
 
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 

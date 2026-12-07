@@ -6,12 +6,19 @@ from __future__ import annotations
 
 import streamlit as st
 
-from compound_intelligence import config
-from compound_intelligence.database import DatabaseError
+from compound_intelligence.core import config
+from compound_intelligence.db.database import DatabaseError
 from compound_intelligence.ui import components as ui
-from compound_intelligence.ui.pages import (audit_admin, data_cleaning, data_integration,
-                                            data_sources, data_upload, data_validation, home,
-                                            pipeline_monitoring)
+from compound_intelligence.ui.pages import (
+    audit_admin,
+    data_cleaning,
+    data_integration,
+    data_sources,
+    data_upload,
+    data_validation,
+    home,
+    pipeline_monitoring,
+)
 
 st.set_page_config(page_title=f"{config.APP_NAME} · Data Foundation", page_icon="🧪",
                    layout="wide", initial_sidebar_state="expanded")

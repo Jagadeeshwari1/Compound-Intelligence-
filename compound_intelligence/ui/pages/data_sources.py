@@ -4,8 +4,17 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from ... import config, ingestion, units
-from ...schemas import DATASETS, FLAG, IGNORE, LABEL, PROCESSING_ORDER, REJECT
+from compound_intelligence.core import config, units
+from compound_intelligence.core.schemas import (
+    DATASETS,
+    FLAG,
+    IGNORE,
+    LABEL,
+    PROCESSING_ORDER,
+    REJECT,
+)
+from compound_intelligence.data import ingestion
+
 from .. import components as ui
 
 RULE_TEXT = {REJECT: "Required", FLAG: "Expected (blank is flagged, never estimated)",

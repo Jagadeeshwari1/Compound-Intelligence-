@@ -5,10 +5,10 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from .. import config
-from ..database import Database
-from ..pipeline import Pipeline
-from ..schemas import DATASETS
+from compound_intelligence.core import config
+from compound_intelligence.core.schemas import DATASETS
+from compound_intelligence.data.pipeline import Pipeline
+from compound_intelligence.db.database import Database
 
 # Status colors (reserved; always paired with a text label)
 COLOR_GOOD = "#0aac23"
@@ -78,7 +78,7 @@ def card(label: str, value, sub: str = "") -> str:
 
 def card_row(cards: list[tuple[str, object, str]]) -> None:
     cols = st.columns(len(cards))
-    for col, (label, value, sub) in zip(cols, cards):
+    for col, (label, value, sub) in zip(cols, cards, strict=True):
         col.markdown(card(label, value, sub), unsafe_allow_html=True)
 
 

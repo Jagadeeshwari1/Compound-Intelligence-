@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import streamlit as st
 
-from ... import config, reporting
+from compound_intelligence.core import config
+from compound_intelligence.data import reporting
+
 from .. import components as ui
 
 ACTION_LABELS = {

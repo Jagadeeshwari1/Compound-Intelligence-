@@ -2,8 +2,8 @@
 import pandas as pd
 from conftest import batch, formulation, order
 
-from compound_intelligence.schemas import DATASETS
-from compound_intelligence.validation import ReferenceContext, validate
+from compound_intelligence.core.schemas import DATASETS
+from compound_intelligence.data.validation import ReferenceContext, validate
 
 
 def frame(rows, dataset):
