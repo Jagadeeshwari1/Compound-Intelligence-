@@ -92,4 +92,106 @@ KPIS: dict[str, KpiDefinition] = {k.key: k for k in (
         "Share of available planned time the mixers were actually running batches.",
         "Sum of batch cycle times ÷ (planned hours − downtime hours) × 100.",
         "up", "target", watch=0, act=0),   # informative only: no status in the MVP
+    # ---------------------------------------------------------------- quality
+    KpiDefinition(
+        "first_pass_yield", "First-pass yield", "%",
+        "Share of tested batches whose first lab results were all within specification.",
+        "Batches with every first result in spec ÷ batches with at least one first result "
+        "judged against a spec, for batches started in the period, × 100. Retests are not "
+        "counted (same rule as the laboratory alerts).",
+        "up", "target", watch=97, act=93),
+    KpiDefinition(
+        "oos_batches", "Out-of-spec batches", "batches",
+        "Batches with at least one first lab result outside specification.",
+        "Count of batches started in the period with a first result outside the spec in "
+        "force on the test date.",
+        "down", "change", watch=10, act=25),
+    KpiDefinition(
+        "lab_coverage", "Batches tested", "%",
+        "Share of batches that have at least one lab result.",
+        "Batches with a lab result ÷ batches started in the period × 100 (batches from the "
+        "last 3 days are left out: their results may still be on the way).",
+        "up", "target", watch=98, act=95),
+    # ---------------------------------------------------------------- inventory
+    KpiDefinition(
+        "materials_short", "Materials short", "materials",
+        "Materials whose usable stock covers fewer days than the supplier lead time.",
+        "Count of materials where released, unexpired stock ÷ average daily use over the "
+        "last 30 days < lead time (same rule as alert INV-01). Stock as at the latest data.",
+        "down", "target", watch=0, act=2),
+    KpiDefinition(
+        "materials_critical", "Materials critical", "materials",
+        "Materials with less than half their lead time of stock left.",
+        "Count of materials where days of cover < half the supplier lead time.",
+        "down", "target", watch=0, act=0),
+    KpiDefinition(
+        "expired_stock_kg", "Expired stock on hand", "kg",
+        "Released stock that is past its expiry date.",
+        "Sum of on-hand quantity of released lots whose expiry date has passed, as at the "
+        "latest data.",
+        "down", "target", watch=0, act=1000),
+    # ---------------------------------------------------------------- equipment
+    KpiDefinition(
+        "unplanned_events", "Breakdowns and repairs", "events",
+        "Unplanned maintenance events (breakdowns and corrective repairs) on any equipment.",
+        "Count of Breakdown and Corrective events that started in the period.",
+        "down", "change", watch=25, act=50),
+    KpiDefinition(
+        "maintenance_overdue", "Maintenance overdue", "machines",
+        "Active production and laboratory equipment past its maintenance or calibration "
+        "due date.",
+        "Count of active machines in the Mixing, Finishing or Laboratory areas whose next "
+        "maintenance due date is before the latest data (same rule as alert EQ-03).",
+        "down", "target", watch=0, act=2),
+    # ---------------------------------------------------------------- predictive
+    KpiDefinition(
+        "anomaly_share", "Unusual mixer batches", "%",
+        "Share of batches the anomaly detector flagged as unusual for their mixer. About 1% "
+        "of normal batches are flagged by design.",
+        "Batches flagged by the active anomaly model ÷ batches scored, started in the "
+        "period, × 100.",
+        "down", "target", watch=2, act=5),
+    KpiDefinition(
+        "hardness_off_estimate", "Hardness off the estimate", "%",
+        "Share of tested batches whose actual hardness fell outside the model's expected "
+        "range. About 10% is expected when the process behaves as in training.",
+        "Batches with first hardness result outside the active hardness model's 90% range "
+        "÷ batches with a hardness result, started in the period, × 100.",
+        "down", "target", watch=15, act=30),
+    KpiDefinition(
+        "high_risk_untested", "High-risk batches not tested", "batches",
+        "Batches without a lab result that the quality-risk model rates at 20% or more.",
+        "Count of untested batches started in the period with estimated risk ≥ 20% from "
+        "the active quality-risk model (same rule as alert ML-RISK).",
+        "down", "target", watch=0, act=5),
+    # ---------------------------------------------------------------- alerts
+    KpiDefinition(
+        "open_alerts", "Open alerts", "alerts",
+        "Alerts that are new, acknowledged or under investigation.",
+        "Count of alerts with status New, Acknowledged or Investigating, now.",
+        "down", "target", watch=0, act=0),   # informative: status comes from the next two
+    KpiDefinition(
+        "high_open_alerts", "High-priority open alerts", "alerts",
+        "Open alerts with High priority.",
+        "Count of open alerts with priority High, now.",
+        "down", "target", watch=0, act=3),
+    KpiDefinition(
+        "unassigned_alerts", "Open alerts not assigned", "alerts",
+        "Open alerts that no team has taken on yet.",
+        "Count of open alerts with no assigned team, now.",
+        "down", "target", watch=5, act=15),
 )}
+
+# Which KPIs belong to which area of the business (Executive Overview and KPI definitions).
+KPI_AREAS: dict[str, list[str]] = {
+    "Production": ["good_output", "batches_completed", "plan_attainment", "on_time_rate"],
+    "Quality": ["first_pass_yield", "oos_batches", "rework_scrap_rate", "lab_coverage"],
+    "Efficiency": ["availability", "utilization", "avg_cycle_min"],
+    "Inventory": ["materials_short", "materials_critical", "expired_stock_kg"],
+    "Equipment": ["downtime_hours", "unplanned_events", "maintenance_overdue"],
+    "Predictive": ["anomaly_share", "hardness_off_estimate", "high_risk_untested"],
+    "Alerts": ["open_alerts", "high_open_alerts", "unassigned_alerts"],
+}
+INFORMATIVE = {"utilization", "open_alerts"}   # shown without an on-track / act status
+SNAPSHOT = {"materials_short", "materials_critical", "expired_stock_kg", "maintenance_overdue",
+            "open_alerts", "high_open_alerts", "unassigned_alerts"}   # "now", not the period

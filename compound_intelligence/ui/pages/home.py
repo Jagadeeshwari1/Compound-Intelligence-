@@ -7,16 +7,17 @@ from compound_intelligence.core import config
 from compound_intelligence.core.schemas import DATASETS, PROCESSING_ORDER
 
 from .. import components as ui
+from .. import navigation as nav
 
 
 def _go(page: str) -> None:
-    st.session_state["nav"] = page
+    ui.go_to(page)
 
 
 def render() -> None:
-    ui.page_header("Welcome to the Data Foundation",
-                   "Bring production, laboratory, inventory, equipment and order data together "
-                   "in one checked, traceable place.")
+    ui.page_header(f"Welcome to {config.APP_NAME}",
+                   "Production, laboratory, inventory, equipment and order data in one checked, "
+                   "traceable place, with dashboards, predictions and alerts on top.")
     ui.illustrative_notice()
     db = ui.get_db()
     loaded = db.loaded_datasets()
@@ -32,9 +33,27 @@ def render() -> None:
     ])
     st.write("")
 
+    st.subheader("What you can do here")
+    tiles = [(nav.OVERVIEW, "The whole plant on one page: status per area, what needs "
+                            "attention, the records behind every number, a report."),
+             (nav.OPERATIONS, "Output, plan, cycle times, mixer downtime and order delivery, "
+                              "with filters."),
+             (nav.PREDICTIONS, "Estimated hardness, batch quality risk and unusual mixer "
+                               "behaviour, with how each model was tested."),
+             (nav.ALERTS, "Problems worth a look, why they were raised, what to check, and "
+                          "who is on it.")]
+    cols = st.columns(4)
+    for col, (page, text) in zip(cols, tiles, strict=True):
+        with col, st.container(border=True):
+            st.markdown(f"**{page.split('  ')[-1]}**")
+            st.caption(text)
+            st.button("Open →", key=f"home_{page}", on_click=_go, args=(page,),
+                      disabled=not any(loaded.values()), width="stretch")
+    st.write("")
+
     left, right = st.columns([3, 2], gap="large")
     with left:
-        st.subheader("How it works")
+        st.subheader("How data gets in")
         st.markdown(
             "1. **Upload** a CSV file for a dataset (Data Upload).\n"
             "2. The file is **checked**: missing values, duplicates, dates, units, impossible "
@@ -84,7 +103,7 @@ def render() -> None:
             if results and results[-1].import_id:
                 st.session_state["last_import_id"] = results[-1].import_id
         st.divider()
-        st.button("Upload my own file →", on_click=_go, args=("⬆️  Data Upload",),
+        st.button("Upload my own file →", on_click=_go, args=(nav.DATA_UPLOAD,),
                   key="go_upload")
-        st.button("See data quality results →", on_click=_go, args=("✅  Data Validation",),
+        st.button("See data quality results →", on_click=_go, args=(nav.DATA_VALIDATION,),
                   key="go_validation")

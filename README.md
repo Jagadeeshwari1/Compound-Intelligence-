@@ -77,7 +77,9 @@ ruff check .                                      # lint
 
 | Sidebar section | What it is for |
 |---|---|
-| **Home** | Overview, quick start, and the one-click sample-data loader |
+| **Executive overview** | One page for managers: a headline, what needs attention first, a status tile per area (production, quality, efficiency, inventory, equipment, predictive, alerts), the records behind every number, trends and a downloadable Excel report (see below) |
+| **KPI definitions** | Every KPI's meaning, formula, status rule and scope, from the same registry the cards and reports use |
+| **Home** | What the app does, links to each part, quick start and the one-click sample-data loader |
 | **Operations** | Production dashboard for managers: KPI cards, plain-English insights, plan vs actual, output by shift, mixer comparison, cycle time, downtime and order delivery, with filters and downloadable tables (see below) |
 | **Predictions** | Estimated hardness for a batch or for values you enter, batch quality risk, unusual mixer behaviour, and how each model was built and tested (see below) |
 | **Alerts** | Rule-based alerts with evidence, the rule or model that raised them, a suggested next step and batch / machine context; assign to teams, update review status, add notes, see the full history (see below) |
@@ -94,11 +96,50 @@ Compounds → Customers → Raw Materials → Equipment → Formulations → Spe
 Production Orders → Inventory Lots → Maintenance Events → Production Batches →
 Laboratory Tests → Material Consumption.
 
+### Navigation and global filters
+
+The sidebar menu has two groups:
+- **Decisions:** Executive overview, Operations, Predictions, Alerts, KPI definitions.
+- **Data & setup:** Home and the data pages.
+
+The app opens on the Executive overview once data is loaded.
+
+The **global filters** (period and compounds) appear in the sidebar on the pages that use
+them, the Executive overview and Operations. The selection carries across pages, and the
+executive report uses it too.
+
+### Executive overview
+
+Built to be read in 30 seconds:
+1. A headline (for example "6 of 7 areas need action").
+2. A short "needs attention first" list.
+3. Seven tiles, one per area. Each shows its status (act now / watch / on track), its main
+   figure, what drives the status, and one plain sentence.
+
+**See the records** on a tile opens the area's KPI cards and the tables behind them, each
+downloadable as CSV, with a button to the detailed page. Quality and inventory open Alerts
+already filtered to that category.
+
+Below the tiles:
+- trends of good output and first-pass yield;
+- **Prepare the executive report**, an Excel workbook with the summary, the attention list,
+  the records per area and the KPI definitions;
+- a KPI summary CSV.
+
+How the figures are built:
+- **One registry.** Every KPI is defined once in `core/kpi_definitions.py`.
+- **Same functions as the detailed pages.** Production and efficiency come from the same
+  functions as the Operations page. Quality, inventory, equipment and alert figures use the
+  same rules as the alerts. Predictive figures come only from Active models.
+- **Two scopes.** Period figures follow the filters and are compared with the previous
+  period of the same length. Inventory, overdue maintenance and open alerts show the
+  situation now and are not split by compound. The page says which is which.
+
 ### Operations dashboard
 
-Filters (one row, applied to everything below): period (last 7 / 30 / 90 days, all data or a
-custom range), trend grouping (day / week / month), mixers, compounds, shifts and batch status.
-**Reset filters** clears them. "Today" is the latest production day in the data, because the
+Filters: the period and compounds come from the global sidebar filters. The page adds mixers,
+shifts, batch status and trend grouping (day / week / month); **Reset** clears these page
+filters. "Today" is the latest production day in the data, because the
 sample data is historical.
 
 | Part | What it shows |
@@ -283,6 +324,9 @@ compound_intelligence/
   services/
     filters.py                 the shared filter set and how it applies to each record type
     operations.py              every Operations figure, trend, comparison and insight
+  overview/                    executive overview (top analytics layer)
+    executive.py               area statuses, attention list, drill-down records, trends
+    reports.py                 executive Excel report and KPI summary
   alerts/                      rule engine, alert workflow and alert context (above ml)
     data.py, rules.py          plant data for the checks; one function per rule
     engine.py                  run the checks; update open alerts, never duplicate
@@ -297,22 +341,24 @@ compound_intelligence/
     registry.py                saving, versioning and integrity-checked loading of models
     explain.py, training.py    plain-language wording; train everything in one call
   ui/
-    components.py, charts.py   shared helpers and Plotly chart builders
+    components.py, charts.py   shared helpers, KPI cards, status badges, Plotly charts
+    navigation.py              page names and menu groups (one place)
+    global_filters.py          shared period and compound filters
     pages/                     one module per sidebar page (operations.py is the dashboard)
 scripts/                       reset demo, generate / load sample data, data dictionary
-tests/                         pytest suite (287 tests)
+tests/                         pytest suite (307 tests)
 docs/                          design, data dictionary
 ```
 
 Layer rule, enforced by `tests/test_architecture.py`:
-core < db < data < services < ml < alerts < ui.
+core < db < data < services < ml < alerts < overview < ui.
 A module may import only from its own layer or a lower one.
 
 ---
 
 ## 7. Tests
 
-`python -m pytest` runs 287 tests (about 2 minutes); coverage of the non-UI code is 96%.
+`python -m pytest` runs 307 tests (about 3 minutes); coverage of the non-UI code is 96%.
 
 | Area | File |
 |---|---|
@@ -328,8 +374,9 @@ A module may import only from its own layer or a lower one.
 | Operations KPIs by hand, filters, missing values, empty selections, insights; figures checked against SQL and each other on the sample | `test_operations.py` |
 | Predictive models: no outcome or after-the-fact inputs, backward-looking features, first results only, time split and folds, unseen and missing inputs, baselines, prediction ranges, persistence and tamper detection, the risk evidence gate, anomaly detection of the planted drift, wording, the Predictions page | `test_ml.py` |
 | Alerts: rules find the planted problems, grouping and explaining-away, usable-stock arithmetic, required fields on every alert, model rules only with evaluated models, no duplicates on re-run, closed alerts stay closed, permissions, full history, wording, the Alerts page | `test_alerts.py` |
+| Executive overview: one definition per KPI, area status rule, figures equal to the Operations functions and the alert rules, independent recalculation of quality, period vs status scope, compound filter, drill-down counts equal the KPIs, figures change with the data, report matches the screen and resists formula injection, navigation, drill-down to filtered alerts, global filters shared across pages | `test_overview.py` |
 | Layer order of imports | `test_architecture.py` |
-| Every UI page renders (empty and loaded); Operations filters, empty selection and reset | `test_app_pages.py` |
+| Every UI page renders (empty and loaded) from both menus with exactly one page selected; Operations filters, empty selection, reset and global filters kept across pages | `test_app_pages.py` |
 
 ---
 
@@ -357,8 +404,10 @@ A module may import only from its own layer or a lower one.
 - **Records can't be deleted or replaced deliberately.** A changed version of a loaded record
   is always held for review, so there is no approved correction workflow yet.
 - **Slash dates are always read as MM/DD/YYYY** (a documented assumption, logged on use).
-- **The quality dashboard and traceability screens are not built yet.** (Alerts already show
-  the batches behind a lot or mixer problem.)
+- **No separate quality or traceability page.** Quality figures are on the Executive
+  overview, and alerts show the batches behind a lot or mixer problem; a full forward and
+  backward trace screen is not built.
+- **Reports are Excel and CSV**, not PDF.
 - **Alerts are checked on demand** (button, script or demo rebuild), not on a schedule, and
   people are not notified by email or chat.
 - **Models are retrained by hand** (button or script), never automatically, and the quality-

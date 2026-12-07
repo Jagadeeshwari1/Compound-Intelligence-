@@ -1,6 +1,6 @@
 """Enforces the layer order from the architecture blueprint.
 
-core < db < data < services < ml < alerts < ui. A module may import only from its own layer or a
+core < db < data < services < ml < alerts < overview < ui. A module may import only from its own layer or a
 lower one, so business logic never depends on the interface and the database never depends
 on data-quality code.
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 PKG_DIR = Path(__file__).resolve().parent.parent / "compound_intelligence"
-LAYERS = ["core", "db", "data", "services", "ml", "alerts", "ui"]
+LAYERS = ["core", "db", "data", "services", "ml", "alerts", "overview", "ui"]
 RANK = {name: i for i, name in enumerate(LAYERS)}
 
 

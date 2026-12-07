@@ -199,3 +199,52 @@ def table(df: pd.DataFrame, config: dict, filename: str, key: str,
 
 def num_col(label, fmt="%.1f", **kw):
     return st.column_config.NumberColumn(label, format=fmt, **kw)
+
+
+# ------------------------------------------------------------------ KPI cards and status
+
+STATUS_BADGE = {"On track": "good", "Watch": "warn", "Act now": "bad", "No data": "neutral"}
+STATUS_ICON = {"On track": "●", "Watch": "▲", "Act now": "■", "No data": "○"}
+
+
+def badge(status: str) -> str:
+    """Status badge used on every page: colour plus icon plus words, never colour alone."""
+    return (f'<span class="ci-badge {STATUS_BADGE.get(status, "neutral")}">'
+            f'{STATUS_ICON.get(status, "")} {status}</span>')
+
+
+def kpi_card_html(k, snapshot: bool = False) -> str:
+    """A KPI card (services.operations.KpiResult). Definitions come from the KPI registry."""
+    if k.value is None:
+        sub = k.note or "No data"
+    elif snapshot:
+        sub = "status now (latest data)"
+    else:
+        sub = k.change_text
+    note = f'<div class="sub" style="margin-top:.25rem">{k.note}</div>' \
+        if k.note and k.value is not None else ""
+    return (f'<div class="ci-card"><div class="lbl">{k.label}</div>'
+            f'<div class="val">{k.value_text}</div>'
+            f'<div style="margin:.2rem 0">{badge(k.status)}</div>'
+            f'<div class="sub">{sub}</div>{note}</div>')
+
+
+def kpi_cards(results, per_row: int = 4, snapshot_keys: set[str] | None = None) -> None:
+    snapshot_keys = snapshot_keys or set()
+    for i in range(0, len(results), per_row):
+        row = results[i:i + per_row]
+        cols = st.columns(per_row)
+        for col, k in zip(cols, row, strict=False):
+            col.markdown(kpi_card_html(k, k.key in snapshot_keys), unsafe_allow_html=True,
+                         help=f"**{k.label}.** {k.definition}\n\n"
+                              f"*How it is calculated:* {k.formula}")
+        st.write("")
+
+
+# ------------------------------------------------------------------------- navigation
+
+def go_to(page: str, **state) -> None:
+    """Open another page (for buttons' on_click), optionally presetting its filters."""
+    st.session_state["page"] = page
+    for key, value in state.items():
+        st.session_state[key] = value

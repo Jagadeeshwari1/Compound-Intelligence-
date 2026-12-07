@@ -4,28 +4,21 @@ Every figure comes from services.operations, calculated from the clean database 
 """
 from __future__ import annotations
 
-from datetime import timedelta
-
 import streamlit as st
 
 from compound_intelligence.core import config
-from compound_intelligence.core.kpi_definitions import ACT, NO_DATA, ON_TRACK, WATCH
 from compound_intelligence.db import repositories
 from compound_intelligence.services import operations as ops
 from compound_intelligence.services.filters import Filters
 
-from .. import charts
+from .. import charts, global_filters
 from .. import components as ui
 from ..components import num_col as _num
 from ..components import table
 
-PRESETS = {"Last 7 days": 7, "Last 30 days": 30, "Last 90 days": 90, "All data": None,
-           "Custom range": "custom"}
 BATCH_STATUSES = ["Completed", "On Hold", "Rework", "Scrapped"]
-BADGE = {ON_TRACK: "good", WATCH: "warn", ACT: "bad", NO_DATA: "neutral"}
-ICON = {ON_TRACK: "●", WATCH: "▲", ACT: "■", NO_DATA: "○"}
-FILTER_KEYS = ("ops_period", "ops_range", "ops_machines", "ops_compounds", "ops_shifts",
-               "ops_statuses", "ops_freq")
+FILTER_KEYS = ("ops_machines", "ops_shifts", "ops_statuses", "ops_freq")
+badge = ui.badge
 
 
 @st.cache_data(show_spinner="Loading production data…")
@@ -38,53 +31,30 @@ def _reset_filters() -> None:
         st.session_state.pop(k, None)
 
 
-def badge(status: str) -> str:
-    return f'<span class="ci-badge {BADGE.get(status, "neutral")}">{ICON.get(status, "")} ' \
-           f'{status}</span>'
-
-
 # ------------------------------------------------------------------------------- filters
 
 def filter_bar(data: ops.OperationsData) -> tuple[Filters, str]:
-    first, last = data.first_day, data.last_day
+    """Page filters: mixers, shifts, batch status and trend grouping. The period and
+    compounds come from the global filters in the sidebar (shared with the overview)."""
+    g = global_filters.current(data.first_day, data.last_day)
+    start, end = g.start, g.end
     mixers = list(data.mixers["machine_id"])
-    compounds = sorted(data.batches["compound_code"].dropna().unique())
     shifts = [s for s in ops.SHIFT_ORDER if s in set(data.batches["shift"])]
     with st.container(border=True):
-        c1, c2, c3, c4 = st.columns([1.2, 1.8, 1, 0.8])
-        preset = c1.selectbox("Period", list(PRESETS), index=1, key="ops_period",
-                              help="Dates are the day a batch started, the day an order is "
-                                   "due and the day a maintenance event started.")
-        days = PRESETS[preset]
-        if days == "custom":
-            picked = c2.date_input("Dates", value=(max(first, last - timedelta(days=29)), last),
-                                   min_value=first, max_value=last, key="ops_range",
-                                   format="DD/MM/YYYY")
-            if isinstance(picked, (tuple, list)) and len(picked) == 2:
-                start, end = picked
-            else:  # the user has picked only the first date so far
-                start = picked[0] if isinstance(picked, (tuple, list)) and picked else first
-                end = last
-        else:
-            end = last
-            start = first if days is None else max(first, last - timedelta(days=days - 1))
-            c2.text_input("Dates", f"{start:%d %b %Y} – {end:%d %b %Y}", disabled=True,
-                          help="Ends on the latest day with production data.")
-        span = (end - start).days + 1
-        freq_default = 0 if span <= 31 else 1 if span <= 200 else 2
-        freq_label = c3.selectbox("Show trends by", list(ops.FREQ), index=freq_default,
-                                  key="ops_freq")
-        c4.write("")
-        c4.button("Reset filters", on_click=_reset_filters, width="stretch")
-
-        d1, d2, d3, d4 = st.columns(4)
-        sel_m = d1.multiselect("Mixers", mixers, key="ops_machines", placeholder="All mixers")
-        sel_c = d2.multiselect("Compounds", compounds, key="ops_compounds",
-                               placeholder="All compounds")
-        sel_s = d3.multiselect("Shifts", shifts, key="ops_shifts", placeholder="All shifts")
-        sel_st = d4.multiselect("Batch status", BATCH_STATUSES, key="ops_statuses",
+        c1, c2, c3, c4, c5 = st.columns([1.3, 1, 1.3, 0.9, 0.8])
+        sel_m = c1.multiselect("Mixers", mixers, key="ops_machines", placeholder="All mixers")
+        sel_s = c2.multiselect("Shifts", shifts, key="ops_shifts", placeholder="All shifts")
+        sel_st = c3.multiselect("Batch status", BATCH_STATUSES, key="ops_statuses",
                                 placeholder="All statuses")
-    f = Filters(start=start, end=end, machines=tuple(sel_m), compounds=tuple(sel_c),
+        span = (end - start).days + 1 if start and end else 30
+        freq_default = 0 if span <= 31 else 1 if span <= 200 else 2
+        freq_label = c4.selectbox("Trends by", list(ops.FREQ), index=freq_default,
+                                  key="ops_freq")
+        c5.write("")
+        c5.button("Reset", on_click=_reset_filters, width="stretch",
+                  help="Clear the mixer, shift, status and trend choices on this page. The "
+                       "period and compounds are set in the sidebar.")
+    f = Filters(start=start, end=end, machines=tuple(sel_m), compounds=g.compounds,
                 shifts=tuple(sel_s), statuses=tuple(sel_st))
     return f, ops.FREQ[freq_label]
 
@@ -92,20 +62,7 @@ def filter_bar(data: ops.OperationsData) -> tuple[Filters, str]:
 # ------------------------------------------------------------------------------- sections
 
 def kpi_cards(results: list[ops.KpiResult]) -> None:
-    for row in (results[:4], results[4:]):
-        cols = st.columns(len(row))
-        for col, k in zip(cols, row, strict=True):
-            sub = k.change_text if k.value is not None else (k.note or "No data")
-            note = f'<div class="sub" style="margin-top:.25rem">{k.note}</div>' \
-                if k.note and k.value is not None else ""
-            col.markdown(
-                f'<div class="ci-card"><div class="lbl">{k.label}</div>'
-                f'<div class="val">{k.value_text}</div>'
-                f'<div style="margin:.2rem 0">{badge(k.status)}</div>'
-                f'<div class="sub">{sub}</div>{note}</div>',
-                unsafe_allow_html=True, help=f"**{k.label}.** {k.definition}\n\n"
-                                             f"*How it is calculated:* {k.formula}")
-        st.write("")
+    ui.kpi_cards(results, per_row=4)
 
 
 def insight_panel(items: list[ops.Insight]) -> None:
